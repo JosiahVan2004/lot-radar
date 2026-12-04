@@ -192,6 +192,12 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
   .grid{grid-template-columns:1fr;gap:16px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.livebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:16px;background:#fff7e0;border:1px solid #f5d77a;font-size:.92rem}
+.livebar[hidden]{display:none}
+.livebar .lb-dot{width:10px;height:10px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 0 rgba(229,72,77,.6);animation:lbp 1.6s infinite}
+@keyframes lbp{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}70%{box-shadow:0 0 0 9px rgba(229,72,77,0)}100%{box-shadow:0 0 0 0 rgba(229,72,77,0)}}
+.livebar b{font-weight:700}.livebar small{color:#6b6b6b}
+.card .justin{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e5484d;color:#fff;font-size:.72rem;font-weight:700;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -248,6 +254,7 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
     <span class="morewrap" id="moreWrap" hidden><button type="button" id="moreSorts">More sorts</button><div class="moremenu" id="moreMenu" hidden></div></span>
   </div>
   <div class="catrow" id="catrow" role="tablist" aria-label="Categories"></div>
+  <div class="livebar" id="liveBar" hidden></div>
   <div class="sumrow"><div id="sub">Loading…</div><div class="meta2" id="locLbl"></div></div>
 
   <div class="grid" id="grid"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
@@ -528,7 +535,7 @@ function applyQuery(){
 }
 async function load(refetch){
   try{
-    if(refetch||!meta) await fetchData();
+    if(refetch||!meta){ await fetchData(); if(window._lastLive) window.applyLive(window._lastLive,true); }
     const g=await geo(st.zip); if(g) vpt=g; else if(st.zip&&st.zip!=="49339") toast("Couldn't look up that ZIP, using Pierson.");
     lots=applyQuery(); origin=vpt; shown=60; render();
     $("#locLbl").textContent="Distances from "+vpt.label; status();
@@ -622,6 +629,27 @@ syncUI(); load(true);
 setInterval(status, 60000); setInterval(()=>{ if(!document.hidden) load(true); }, 300000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(true); });
 if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js");
+
+// ---- live auction: small Firestore doc lots/live pushed ~every minute while an auction runs (private app only) ----
+window._liveRecent=new Set();
+window.applyLive=function(L,quiet){
+  window._lastLive=L; const bar=$("#liveBar"); if(!bar) return;
+  if(!L||!L.active||!(L.auctions||[]).length){ bar.hidden=true; window._liveRecent=new Set(); return; }
+  const sold=new Set(L.sold||[]); let changed=false;
+  if(ALL&&ALL.length){
+    const n0=ALL.length; ALL=ALL.filter(l=>!sold.has(l.item)); if(ALL.length!==n0) changed=true;
+    const have=new Map(ALL.map((l,i)=>[l.item,i]));
+    for(const l of (L.recent||[])){ if(sold.has(l.item)||l.sold) continue; if(have.has(l.item)) ALL[have.get(l.item)]=Object.assign({},ALL[have.get(l.item)],l); else { ALL.unshift(l); changed=true; } }
+  }
+  window._liveRecent=new Set((L.recent||[]).filter(l=>l.close_ms&&Date.now()-l.close_ms<30*60*1000).map(l=>l.item));
+  const nowS=Date.now()/1000, t=L.checked?new Date(L.checked*1000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):"";
+  bar.innerHTML=(L.auctions||[]).map(a=>{
+    const nx=a.next_close_ms?new Date(a.next_close_ms).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):"";
+    return `<span class="lb-dot"></span><span><b>Live now: ${esc(a.site||"")} ${esc(a.name||"")}</b> · ${a.closed} of ${a.lots} closed · <b>${a.unsold}</b> unsold so far${nx?` · next close ${esc(nx)}`:""}</span>`;
+  }).join("<br>")+(t?` <small>updated ${esc(t)}</small>`:"");
+  bar.hidden=false;
+  if(!quiet){ try{ lots=applyQuery(); render(); }catch(e){} }
+};
 
 $("#filtToggle").onclick=()=>{const o=$("#bar").classList.toggle("open");$("#filtToggle").setAttribute("aria-expanded",o)};
 wireControls();
