@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1216">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lot Radar">
+<meta name="description" content="Unsold and no-bid IronPlanet, TruckPlanet and GovPlanet lots, biggest first.">
+<title>Lot Radar</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<style>
+:root{--bg:#0f1216;--card:#181c22;--line:#2a3039;--text:#eef1f4;--sub:#9aa4b0;--y:#f5b301;--red:#ff6b5b;--blue:#4ea8ff;--green:#3ecf8e}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:10;background:rgba(15,18,22,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 14px 10px}
+.top{display:flex;align-items:center;gap:10px;max-width:1200px;margin:0 auto}
+h1{font-size:19px;margin:0;font-weight:800;letter-spacing:-.2px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+.dot{width:9px;height:9px;border-radius:50%;background:#6b7380}.dot.on{background:var(--green);box-shadow:0 0 0 0 rgba(62,207,142,.7);animation:p 2s infinite}
+@keyframes p{70%{box-shadow:0 0 0 8px rgba(62,207,142,0)}100%{box-shadow:0 0 0 0 rgba(62,207,142,0)}}
+.sp{flex:1}
+button,select,input{font:inherit;color:var(--text)}
+.btn{background:var(--y);color:#111;border:0;border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn:disabled{opacity:.55}
+.sub{font-size:13px;color:var(--sub);max-width:1200px;margin:4px auto 0}
+.filters{max-width:1200px;margin:10px auto 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters input,.filters select{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:15px;min-height:38px}
+#q{flex:1 1 180px;min-width:0}
+.loc{display:flex;gap:6px;align-items:center;flex:1 1 260px}
+.loc label{font-size:13px;color:var(--sub);white-space:nowrap}
+#zip{width:150px}
+.pills{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pills button{background:none;border:0;padding:8px 11px;font-size:14px;color:var(--sub);cursor:pointer}
+.pills button.on{background:var(--y);color:#111;font-weight:700}
+.tog{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:14px;color:var(--sub);cursor:pointer}
+.tog.on{border-color:var(--y);color:var(--y);font-weight:700}
+main{max-width:1200px;margin:0 auto;padding:14px 12px calc(env(safe-area-inset-bottom) + 30px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.ph{position:relative;aspect-ratio:4/3;background:#222831;display:block}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:14px}
+.badges{position:absolute;left:8px;top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.b{font-size:12px;font-weight:800;padding:4px 8px;border-radius:7px;text-transform:uppercase;letter-spacing:.3px}
+.b.nb{background:var(--red);color:#fff}.b.un{background:var(--blue);color:#fff}
+.relist{background:#3a2a00;border-top:2px solid var(--y);color:var(--y);padding:8px 12px;font-size:14px;font-weight:700}
+.relist small{display:block;font-weight:500;color:#e9d9a6}
+.body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.title{font-weight:700;font-size:16px;line-height:1.3}
+.price{font-size:22px;font-weight:800}
+.meta{font-size:14px;color:var(--sub)}
+.row{display:flex;gap:8px;margin-top:8px}
+.row a,.row button{flex:1;text-align:center;border-radius:10px;padding:9px 6px;font-size:14px;font-weight:700;text-decoration:none;border:1px solid var(--line);background:#20252d;color:var(--text);cursor:pointer}
+.row a{background:var(--y);color:#111;border-color:var(--y);flex:1.4}
+.row button.on{color:var(--y);border-color:var(--y)}
+.empty{color:var(--sub);text-align:center;padding:50px 10px}
+.more{display:block;margin:18px auto;background:var(--card);border:1px solid var(--line);padding:10px 18px;border-radius:10px;color:var(--text);cursor:pointer}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);background:#2a3039;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+@media(max-width:520px){header{position:static}.grid{grid-template-columns:1fr}h1{font-size:18px}.pills button{padding:8px 9px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Lot Radar</h1>
+    <span class="live" id="live"><span class="dot" id="dot"></span><span id="liveTxt">…</span></span>
+    <span class="sp"></span>
+    <button class="btn" id="refresh" title="Load the newest list">Refresh</button>
+  </div>
+  <div class="sub" id="sub">Loading…</div>
+  <div class="filters">
+    <div class="loc"><label for="zip">Your ZIP</label><input id="zip" inputmode="text" placeholder="ZIP or City, ST" autocomplete="postal-code"><span class="meta" id="locLbl"></span></div>
+    <input id="q" type="search" placeholder="Search (excavator, F-250, Michigan…)">
+    <div class="pills" id="status"><button data-v="all" class="on">All</button><button data-v="no_bids">No Bids</button><button data-v="unsold">Unsold</button></div>
+    <div class="pills" id="relisted"><button data-v="all" class="on">All</button><button data-v="fresh">Fresh Only</button><button data-v="relisted">Relisted</button></div>
+    <select id="sort" aria-label="Sort">
+      <option value="biggest">Biggest First</option><option value="newest">Newest</option><option value="closest">Closest to Me</option>
+      <option value="price_desc">Price High–Low</option><option value="price_asc">Price Low–High</option>
+    </select>
+    <select id="miles" aria-label="Max miles">
+      <option value="">Any distance</option><option>100</option><option>250</option><option>500</option><option>1000</option><option>1500</option>
+    </select>
+    <select id="days" aria-label="Closed">
+      <option value="1">Closed today</option><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="">All dates</option>
+    </select>
+    <button class="tog" id="saved">★ Saved</button>
+    <button class="tog" id="hiddenTog">Show hidden</button>
+  </div>
+</header>
+<main><div class="grid" id="grid"></div><div class="empty" id="empty" hidden>No lots match these filters.</div><button class="more" id="more" hidden>Show more</button></main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const LS = { get:(k,d)=>{try{const v=localStorage.getItem("ipu_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set:(k,v)=>{try{localStorage.setItem("ipu_"+k,JSON.stringify(v))}catch(e){}} };
+const st = Object.assign({q:"",status:"all",relisted:"all",sort:"biggest",miles:"",days:"7",savedOnly:false,showHidden:false,zip:"49339"}, LS.get("filters",{}));
+let saved = new Set(LS.get("saved",[])), hidden = new Set(LS.get("hidden",[]));
+let lots = [], shown = 60, origin = null;
+const fmtET = ms => ms ? new Date(ms).toLocaleString("en-US",{timeZone:"America/Detroit",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" ET" : "";
+const money = p => { if(!p) return ""; const n=parseFloat(String(p).replace(/[^\d.]/g,"")); return isNaN(n)?p:"$"+n.toLocaleString("en-US",{maximumFractionDigits:0}); };
+const dateOnly = d => d ? new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}) : "";
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2600)}
+function save(){LS.set("filters",st)}
+
+function syncUI(){
+  $("#q").value=st.q; $("#sort").value=st.sort; $("#miles").value=st.miles; $("#days").value=st.days; $("#zip").value=st.zip==="49339"?"":st.zip;
+  for(const id of ["status","relisted"]) document.querySelectorAll(`#${id} button`).forEach(b=>b.classList.toggle("on",b.dataset.v===st[id]));
+  $("#saved").classList.toggle("on",st.savedOnly); $("#hiddenTog").classList.toggle("on",st.showHidden);
+  $("#sort").options[2].text = "Closest to " + (st.zip && st.zip!=="49339" ? "Me" : "Pierson");
+}
+
+const HOME={lat:43.3192,lon:-85.5009,label:"Pierson, MI 49339"};
+let ALL=[], meta=null, vpt={...HOME};
+const hav=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,x)))};
+const etDay=off=>{const d=new Date(Date.now()-off*864e5);return d.toLocaleDateString("en-CA",{timeZone:"America/Detroit"})};
+const SORTS={
+ biggest:(a,b)=>a.s_group-b.s_group||a.s_size-b.s_size||a.s_price-b.s_price||(a.item<b.item?-1:1),
+ newest:(a,b)=>(b.close_ms||0)-(a.close_ms||0)||a.s_group-b.s_group||a.s_size-b.s_size||a.s_price-b.s_price,
+ closest:(a,b)=>((a.miles==null)-(b.miles==null))||(a.miles-b.miles)||a.s_group-b.s_group||a.s_size-b.s_size||a.s_price-b.s_price,
+ price_desc:(a,b)=>(b.price_n||0)-(a.price_n||0)||a.s_group-b.s_group||a.s_size-b.s_size,
+ price_asc:(a,b)=>(a.price_n||0)-(b.price_n||0)||a.s_group-b.s_group||a.s_size-b.s_size};
+async function geo(v){
+  v=(v||"").trim(); if(!v||v==="49339") return HOME;
+  const m=v.match(/^(\d{5})(?:-\d{4})?$/); let url;
+  if(m) url="https://api.zippopotam.us/us/"+m[1];
+  else { const mm=v.match(/^\s*([A-Za-z .'-]+?)\s*,?\s+([A-Za-z]{2})\s*$/); if(!mm) return null; url="https://api.zippopotam.us/us/"+mm[2].toLowerCase()+"/"+encodeURIComponent(mm[1].trim().toLowerCase()); }
+  const key="geo_"+v.toLowerCase(), c=LS.get(key,null); if(c) return c;
+  const r=await fetch(url); if(!r.ok) return null; const d=await r.json(), p=d.places[0];
+  const g={lat:+p.latitude,lon:+p.longitude,label:p["place name"]+", "+(p["state abbreviation"]||d["state abbreviation"])+(m?" "+m[1]:"")};
+  LS.set(key,g); return g;
+}
+async function fetchData(){
+  const r=await fetch("./lots.json?t="+Math.floor(Date.now()/60000),{cache:"no-store"}); if(!r.ok) throw 0;
+  const d=await r.json(); ALL=d.lots||[]; meta=d; return d;
+}
+function applyQuery(){
+  const words=st.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const since=st.days?etDay(parseInt(st.days)-1):null, maxm=st.miles?parseFloat(st.miles):null;
+  let out=ALL.filter(l=>{
+    if(st.status!=="all"&&l.status!==st.status) return false;
+    if(st.relisted==="fresh"&&l.is_relisted) return false;
+    if(st.relisted==="relisted"&&!l.is_relisted) return false;
+    if(since&&!(l.close_date&&l.close_date>=since)) return false;
+    if(words.length){const h=((l.title||"")+" "+(l.location||"")).toLowerCase(); for(const w of words) if(!h.includes(w)&&l.item!==w) return false;}
+    return true;
+  }).map(l=>{const m=(l.lat!=null)?Math.round(hav(vpt.lat,vpt.lon,l.lat,l.lon)):null; return {...l,miles:m,miles_exact:!!l.geo_exact,photo:l.photo_url};});
+  if(maxm!=null) out=out.filter(l=>l.miles!=null&&l.miles<=maxm);
+  out.sort(SORTS[st.sort]||SORTS.biggest);
+  return out;
+}
+async function load(refetch){
+  try{
+    if(refetch||!meta) await fetchData();
+    const g=await geo(st.zip); if(g) vpt=g; else if(st.zip&&st.zip!=="49339") toast("Couldn't look up that ZIP, using Pierson.");
+    lots=applyQuery(); origin=vpt; shown=60; render();
+    $("#locLbl").textContent="Miles from "+vpt.label; status();
+  }catch(e){ $("#sub").textContent="Can't load the lot list right now. Try again in a minute."; }
+}
+function visible(){ return lots.filter(l => (st.showHidden || !hidden.has(l.item)) && (!st.savedOnly || saved.has(l.item))); }
+
+function card(l){
+  const sb = l.status==="no_bids" ? '<span class="b nb">No Bids</span>' : '<span class="b un">Unsold</span>';
+  const rl = l.is_relisted ? `<div class="relist">↻ Relisted${l.relist_auction_date?" – sells "+esc(dateOnly(l.relist_auction_date)):""}${l.relist_price?" · "+esc(money(l.relist_price)):""}<small>${esc(l.relist_auction_name||"")}${l.relist_close_ms?" · closes "+esc(fmtET(l.relist_close_ms)):""}</small></div>` : "";
+  const mi = l.miles!=null ? `${l.miles.toLocaleString()}${l.miles_exact?"":"±"} mi` : "";
+  const place = [l.location, mi].filter(Boolean).join(" · ");
+  const priceLbl = l.status==="no_bids" ? "Opening price, no bids" : (l.bids ? "High bid, didn't sell" : "Didn't sell");
+  return `<div class="card" data-item="${l.item}">
+    <a class="ph" href="${esc(l.url)}" target="_blank" rel="noopener"><img loading="lazy" referrerpolicy="no-referrer" src="${l.photo}" alt="${esc(l.name)}" onerror="this.remove();this.parentNode.insertAdjacentHTML('beforeend','<div class=none>No photo</div>')"><div class="badges">${sb}${l.is_relisted?'<span class="b" style="background:var(--y);color:#111">Relisted</span>':""}</div></a>
+    ${rl}
+    <div class="body">
+      <div class="title">${esc(l.name||l.title)}</div>
+      <div><span class="price">${esc(money(l.price))}</span> <span class="meta">${priceLbl}</span></div>
+      <div class="meta">📍 ${esc(place)}</div>
+      <div class="meta">Closed ${esc(fmtET(l.close_ms))} · ${esc(l.site||"")} #${l.item}${l.usage?" · "+esc(l.usage):""}</div>
+      <div class="row"><a href="${esc(l.url)}" target="_blank" rel="noopener">Open on IronPlanet</a>
+        <button data-act="save" class="${saved.has(l.item)?"on":""}">${saved.has(l.item)?"★ Saved":"☆ Save"}</button>
+        <button data-act="hide">${hidden.has(l.item)?"Unhide":"Hide"}</button></div>
+    </div></div>`;
+}
+
+function render(){
+  const v = visible();
+  $("#grid").innerHTML = v.slice(0,shown).map(card).join("");
+  $("#empty").hidden = v.length>0; $("#more").hidden = v.length<=shown;
+  const rel = v.filter(l=>l.is_relisted).length;
+  $("#sub").textContent = `${v.length.toLocaleString()} lots · ${rel} relisted` + (window._stat ? " · "+window._stat : "");
+}
+
+function status(){
+  if(!meta) return; const age=Date.now()/1000-meta.generated, fresh=age<45*60;
+  $("#dot").classList.toggle("on",fresh);
+  const n=(meta.status&&meta.status.active_auctions)||0;
+  $("#liveTxt").textContent=fresh?(meta.status&&meta.status.watching?`Live · ${n} auction${n===1?"":"s"}`:"Live"):"Updating soon";
+  const ago=t=>{if(!t) return "never";const m=Math.round((Date.now()/1000-t)/60);return m<1?"just now":m<60?m+" min ago":Math.round(m/60)+" hr ago"};
+  window._stat=`list updated ${ago(meta.generated)} · relists checked ${ago(meta.status&&meta.status.last_relist_check)}`;
+  render();
+}
+
+document.addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  const c = b.closest(".card");
+  if(c && b.dataset.act){
+    const id=c.dataset.item;
+    if(b.dataset.act==="save"){ saved.has(id)?saved.delete(id):saved.add(id); LS.set("saved",[...saved]); toast(saved.has(id)?"Saved on this device":"Removed from saved"); }
+    else { hidden.has(id)?hidden.delete(id):hidden.add(id); LS.set("hidden",[...hidden]); toast(hidden.has(id)?"Hidden on this device":"Unhidden"); }
+    render(); return;
+  }
+  const pg = b.parentNode;
+  if(pg.id==="status"||pg.id==="relisted"){ st[pg.id]=b.dataset.v; save(); syncUI(); load(); }
+});
+$("#saved").onclick=()=>{st.savedOnly=!st.savedOnly;save();syncUI();render()};
+$("#hiddenTog").onclick=()=>{st.showHidden=!st.showHidden;save();syncUI();render()};
+$("#more").onclick=()=>{shown+=60;render()};
+let qt; $("#q").oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value.trim();save();load()},300)};
+for(const id of ["sort","miles","days"]) $("#"+id).onchange=e=>{st[id]=e.target.value;save();load()};
+$("#zip").onchange=async e=>{
+  const v=e.target.value.trim();
+  if(!v){ st.zip="49339"; save(); syncUI(); load(); return; }
+  let g=null; try{ g=await geo(v) }catch(x){}
+  if(!g){ toast("Couldn't find that ZIP. Try a 5-digit US ZIP."); return; }
+  st.zip=v; save(); syncUI(); toast("Distances now from "+g.label); load();
+};
+$("#refresh").onclick=async()=>{
+  const b=$("#refresh"); b.disabled=true; b.textContent="Loading…";
+  await load(true); toast("Showing the latest list."); b.disabled=false; b.textContent="Refresh";
+};
+syncUI(); load(true);
+setInterval(status, 60000); setInterval(()=>{ if(!document.hidden) load(true); }, 300000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(true); });
+if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js");
+</script>
+</body>
+</html>
