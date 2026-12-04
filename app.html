@@ -461,7 +461,9 @@ function searchLots(list, q){
   q=(q||"").trim(); if(!q) return list;
   const P=srParse(q), out=[];
   P.vocab=new Set(); for(const l of list) for(const t of _hay(l).toks) P.vocab.add(t);
-  for(const l of list){ const s=srScore(l,P); if(s>0){ l._sr=s; out.push(l); } }
+  // any 4+ digit piece of the query also matches item numbers ("genie 16081", "2019" -> years and item numbers)
+  const nums=(q.match(/\d{4,}/g)||[]);
+  for(const l of list){ let s=srScore(l,P); if(nums.some(n=>String(l.item).includes(n))) s=Math.max(s,(s>0?s:0)+900); if(s>0){ l._sr=s; out.push(l); } }
   return out;
 }
 window.searchLots=searchLots; window.srParse=srParse; window.srScore=srScore; window.srNorm=srNorm;
@@ -511,9 +513,31 @@ async function geo(v){
   const g={lat:+p.latitude,lon:+p.longitude,label:p["place name"]+", "+(p["state abbreviation"]||d["state abbreviation"])+(m?" "+m[1]:"")};
   LS.set(key,g); return g;
 }
+// ---- one card per real item: same item number -> keep the newest/active copy; a relist under a NEW item number is
+// merged only on a strong match (same title + same location + same real meter reading). Fleets of identical units
+// (different hours/photos) are different machines and are never merged. tools/export.py applies the same rule.
+function lrNewer(a,b){ // true if a is the better (current) listing
+  if(!!a.is_relisted!==!!b.is_relisted) return !!a.is_relisted;
+  if((a.close_ms||0)!==(b.close_ms||0)) return (a.close_ms||0)>(b.close_ms||0);
+  return String(a.item)>String(b.item);
+}
+function lrMachineKey(l){
+  const u=String(l.usage||"").replace(/[^0-9]/g,""); if(!u||/^0+$/.test(u)) return null;
+  return [(l.title||"").trim().toLowerCase().replace(/\s+/g," "),(l.location||"").trim().toLowerCase(),u].join("|");
+}
+function dedupeLots(list){
+  const byItem=new Map();
+  for(const l of list||[]){ if(!l||l.sold||l.status==="sold") continue; const k=String(l.item), o=byItem.get(k); if(!o||lrNewer(l,o)) byItem.set(k,o?Object.assign({},o,l):l); }
+  const byM=new Map(), out=[];
+  for(const l of byItem.values()){ const k=lrMachineKey(l); if(!k){ out.push(l); continue; } const i=byM.get(k); if(i==null){ byM.set(k,out.length); out.push(l); } else if(lrNewer(l,out[i])) out[i]=Object.assign({},l,{relisted_from:out[i].item}); }
+  return out;
+}
+window.dedupeLots=dedupeLots;
+// "16081679", "#16081", "Item 081679", "16 081 679" -> digits; 4+ digits and nothing else = item-number search
+function lrItemQuery(q){ q=String(q||"").trim(); if(!q) return ""; const t=q.replace(/^(item|lot)\s*(no\.?|number|#)?\s*/i,""); if(!/^[#\s\d-]+$/.test(t)) return ""; const d=t.replace(/\D/g,""); return d.length>=5?d:""; }   // 4 digits stays a normal search (could be a year), item matches are added there
 async function fetchData(){
   const r=await fetch("./lots.json?t="+Math.floor(Date.now()/60000),{cache:"no-store"}); if(!r.ok) throw 0;
-  const d=await r.json(); d.checked=d.checked||d.generated; ALL=(d.lots||[]).filter(l=>!l.sold&&l.status!=="sold"); meta=d; return d;
+  const d=await r.json(); d.checked=d.checked||d.generated; ALL=dedupeLots(d.lots); meta=d; return d;
 }
 function applyQuery(){
   const since=st.days?etDay(parseInt(st.days)-1):null, maxm=st.miles?parseFloat(st.miles):null;
@@ -525,11 +549,13 @@ function applyQuery(){
     if(since&&!(l.close_date&&l.close_date>=since)) return false;
     return true;
   });
-  if(st.q){ out=searchLots(out,st.q); window._qWider=out.length?0:searchLots(ALL,st.q).length; } else window._qWider=0;
+  const qd=lrItemQuery(st.q); window._qItem=qd;
+  if(qd){ out=ALL.filter(l=>String(l.item).includes(qd)).map(l=>Object.assign(l,{_sr:String(l.item)===qd?2000:(String(l.item).startsWith(qd)?1500:1000)})); window._qWider=0; }
+  else if(st.q){ out=searchLots(out,st.q); window._qWider=out.length?0:searchLots(ALL,st.q).length; } else window._qWider=0;
   window._preCatLots=out.map(l=>l);
-  out=out.filter(l=>!st.cat||(window.catMatch?catMatch(l,st.cat):l.category===st.cat));
+  if(!qd) out=out.filter(l=>!st.cat||(window.catMatch?catMatch(l,st.cat):l.category===st.cat));
   out=out.map(l=>{const m=(l.lat!=null)?Math.round(hav(vpt.lat,vpt.lon,l.lat,l.lon)):null; return {...l,miles:m,miles_exact:!!l.geo_exact,photo:l.photo_url};});
-  if(maxm!=null) out=out.filter(l=>l.miles!=null&&l.miles<=maxm);
+  if(maxm!=null&&!qd) out=out.filter(l=>l.miles!=null&&l.miles<=maxm);
   const srt=SORTS[st.sort]||SORTS.biggest; out.sort(st.q?((a,b)=>(b._sr||0)-(a._sr||0)||srt(a,b)):srt);
   return out;
 }
@@ -554,7 +580,7 @@ const I={
 const shortDate = ms => ms ? new Date(ms).toLocaleDateString("en-US",{timeZone:"America/Detroit",weekday:"short",month:"short",day:"numeric"}) : "";
 function noPhoto(img){const p=img.parentNode; img.remove(); p.insertAdjacentHTML('beforeend','<div class="none">'+I.img+'No photo</div>')}
 function card(l){
-  const sb = l.status==="no_bids" ? '<span class="b nb">No bids</span>' : '<span class="b un">Unsold</span>';
+  const sb = (l.status==="no_bids" ? '<span class="b nb">No bids</span>' : '<span class="b un">Unsold</span>') + (window._liveRecent&&window._liveRecent.has(l.item) ? '<span class="justin">Just closed</span>' : '');
   const rlb = l.is_relisted ? `<span class="b rlb">${I.relist}Relisted</span>` : "";
   const relistAmt=(()=>{ const rp=l.relist_price; if(!rp) return "Relisted price not listed";
     const n=p=>{const x=parseFloat(String(p||"").replace(/[^\d.]/g,"")); return isNaN(x)?null:x};
@@ -581,9 +607,10 @@ function render(){
   $("#empty").hidden = v.length>0; $("#more").hidden = v.length<=shown;
   const rel = v.filter(l=>l.is_relisted).length;
   $("#sCount").textContent = v.length.toLocaleString(); $("#sRel").textContent = rel.toLocaleString();
-  $("#sub").innerHTML = `Showing <b>${Math.min(shown,v.length).toLocaleString()}</b> of <b>${v.length.toLocaleString()}</b> lots` + (window._stat ? " · "+window._stat : "");
+  $("#sub").innerHTML = window._qItem ? `Item # <b>${esc(window._qItem)}</b>: <b>${v.length}</b> match${v.length===1?"":"es"} · searching all lots (filters ignored)` : `Showing <b>${Math.min(shown,v.length).toLocaleString()}</b> of <b>${v.length.toLocaleString()}</b> lots` + (window._stat ? " · "+window._stat : "");
   if(window.renderCats) renderCats();
-  const eh=$("#emptyHint"); if(eh) eh.textContent = (st.q&&!v.length&&window._qWider) ? `${window._qWider} lot${window._qWider===1?"":"s"} match \"${st.q}\" outside these filters. Try Closed: All dates, or tap All in the categories.` : "Try a wider date range or clear the search.";
+  if(window.lrLiveCounts) lrLiveCounts();
+  const eh=$("#emptyHint"); if(eh) eh.textContent = window._qItem ? `No lot with item number containing ${window._qItem}. It may have sold (sold lots are removed) or not be in Lot Radar.` : (st.q&&!v.length&&window._qWider) ? `${window._qWider} lot${window._qWider===1?"":"s"} match \"${st.q}\" outside these filters. Try Closed: All dates, or tap All in the categories.` : "Try a wider date range or clear the search.";
 }
 
 const ago0=t=>{const m=Math.round((Date.now()/1000-t)/60);return m<1?"now":m<60?m+" min":Math.round(m/60)+" hr"};
@@ -637,19 +664,36 @@ window.applyLive=function(L,quiet){
   if(!L||!L.active||!(L.auctions||[]).length){ bar.hidden=true; window._liveRecent=new Set(); return; }
   const sold=new Set(L.sold||[]); let changed=false;
   if(ALL&&ALL.length){
-    const n0=ALL.length; ALL=ALL.filter(l=>!sold.has(l.item)); if(ALL.length!==n0) changed=true;
-    const have=new Map(ALL.map((l,i)=>[l.item,i]));
-    for(const l of (L.recent||[])){ if(sold.has(l.item)||l.sold) continue; if(have.has(l.item)) ALL[have.get(l.item)]=Object.assign({},ALL[have.get(l.item)],l); else { ALL.unshift(l); changed=true; } }
+    // merge by item number (the old index-based merge went stale after adding a new lot and duplicated cards)
+    const fresh=(L.recent||[]).filter(l=>!sold.has(l.item)&&!l.sold);
+    const n0=ALL.length; ALL=dedupeLots(fresh.concat(ALL.filter(l=>!sold.has(l.item)))); if(ALL.length!==n0) changed=true;
   }
   window._liveRecent=new Set((L.recent||[]).filter(l=>l.close_ms&&Date.now()-l.close_ms<30*60*1000).map(l=>l.item));
   const nowS=Date.now()/1000, t=L.checked?new Date(L.checked*1000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):"";
   bar.innerHTML=(L.auctions||[]).map(a=>{
     const nx=a.next_close_ms?new Date(a.next_close_ms).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):"";
-    return `<span class="lb-dot"></span><span><b>Live now: ${esc(a.site||"")} ${esc(a.name||"")}</b> · ${a.closed} of ${a.lots} closed · <b>${a.unsold}</b> unsold so far${nx?` · next close ${esc(nx)}`:""}</span>`;
+    return `<span class="lb-dot"></span><span><b>Live now: ${esc(a.site||"")} ${esc(a.name||"")}</b> · ${a.closed} of ${a.lots} closed · <b>${a.unsold}</b> unsold so far${a.listed?` · <b class="lb-list" data-g="${esc(String(a.gid||""))}">${a.listed.length}</b> in your list`:""}${nx?` · next close ${esc(nx)}`:""}</span>`;
   }).join("<br>")+(t?` <small>updated ${esc(t)}</small>`:"");
   bar.hidden=false;
+  bar.onclick=lrLiveWhy; lrLiveCounts();
   if(!quiet){ try{ lots=applyQuery(); render(); }catch(e){} }
 };
+// "in your list" = this auction's unsold lots you can actually see right now (after your filters / hidden / saved-only).
+// The rest: outside the US or not equipment (app rules), or hidden by your filters. Recounted on every render.
+function lrLiveCounts(){
+  const L=window._lastLive; if(!L||!L.active) return;
+  let vis; try{ vis=new Set((typeof visible==="function"?visible():lots||[]).map(l=>String(l.item))); }catch(e){ return; }
+  document.querySelectorAll("#liveBar .lb-list").forEach(el=>{ const a=(L.auctions||[]).find(x=>String(x.gid||"")===el.dataset.g); if(a&&a.listed) el.textContent=a.listed.filter(i=>vis.has(String(i))).length; });
+}
+function lrLiveWhy(){
+  const L=window._lastLive; if(!L||!L.active) return; const parts=[];
+  for(const a of L.auctions||[]){ if(!a.listed) continue;
+    const el=document.querySelector(`#liveBar .lb-list[data-g="${String(a.gid||"")}"]`), shown=el?parseInt(el.textContent)||0:a.listed.length;
+    const lo=a.left_out||{}, bits=Object.keys(lo).map(k=>`${lo[k]} ${k==="outside US"?"outside the US":k}`); const f=a.listed.length-shown; if(f>0) bits.push(`${f} hidden by your filters`);
+    parts.push(bits.length?`${a.unsold} unsold, ${shown} in your list. Not shown: ${bits.join(", ")}.`:`All ${a.unsold} unsold lots are in your list.`); }
+  if(parts.length) toast(parts.join(" "));
+}
+window.lrLiveCounts=lrLiveCounts;
 
 $("#filtToggle").onclick=()=>{const o=$("#bar").classList.toggle("open");$("#filtToggle").setAttribute("aria-expanded",o)};
 wireControls();
