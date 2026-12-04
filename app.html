@@ -100,7 +100,7 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
 .badges{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 64px)}
 .b{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:750;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 2px 8px -3px rgba(0,0,0,.25);letter-spacing:.01em}
 .b::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-.b.nb{color:var(--red)}.b.un{color:var(--blue)}.b.rsv{color:#9a5b00;background:#fff4dc}
+.b.nb{color:var(--red)}.b.un{color:var(--blue)}.b.rsv{color:#9a5b00;background:#fff4dc}.b.mk{color:#0f7b3f;background:#e6f6ec}
 .b.rlb{background:var(--acc);color:var(--ink)}.b.rlb::before{display:none}
 .b.rlb svg{width:13px;height:13px}
 .star{position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px -3px rgba(0,0,0,.25);transition:transform .2s}
@@ -523,7 +523,7 @@ const hav=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)
 const etDay=off=>{const d=new Date(Date.now()-off*864e5);return d.toLocaleDateString("en-CA",{timeZone:"America/Detroit"})};
 const SORTS={
  biggest:(a,b)=>a.s_group-b.s_group||a.s_size-b.s_size||a.s_price-b.s_price||(a.item<b.item?-1:1),
- newest:(a,b)=>(b.close_ms||0)-(a.close_ms||0)||a.s_group-b.s_group||a.s_size-b.s_size||a.s_price-b.s_price,
+ newest:(a,b)=>((b.close_actual_ms||b.close_ms||0)-(a.close_actual_ms||a.close_ms||0))||a.s_group-b.s_group||a.s_size-b.s_size||a.s_price-b.s_price,
  closest:(a,b)=>((a.miles==null)-(b.miles==null))||(a.miles-b.miles)||a.s_group-b.s_group||a.s_size-b.s_size||a.s_price-b.s_price,
  price_desc:(a,b)=>(b.price_n||0)-(a.price_n||0)||a.s_group-b.s_group||a.s_size-b.s_size,
  price_asc:(a,b)=>(a.price_n||0)-(b.price_n||0)||a.s_group-b.s_group||a.s_size-b.s_size};
@@ -634,11 +634,24 @@ const I={
  out:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>',
  img:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/></svg>'};
 const shortDate = ms => ms ? new Date(ms).toLocaleDateString("en-US",{timeZone:"America/Detroit",weekday:"short",month:"short",day:"numeric"}) : "";
+// "Closed Today 1:42 PM ET" / "Closed Yesterday 3:06 PM ET" / "Closed Thu, Dec 3, 2:15 PM ET".
+// Time = when it really closed (live feed / overtime), else IronPlanet's scheduled close. No time known -> date only.
+function closeLabel(l){
+  const t=l.close_actual_ms||l.close_ms, Z="America/Detroit";
+  if(!t){ const d=l.close_date||l.auction_date; return d ? "Auction "+new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})+" (time not recorded)" : "Close time not recorded"; }
+  const day=x=>new Date(x).toLocaleDateString("en-CA",{timeZone:Z}), tm=new Date(t).toLocaleTimeString("en-US",{timeZone:Z,hour:"numeric",minute:"2-digit"});
+  const today=day(Date.now()), yest=day(Date.now()-864e5), d=day(t);
+  const ds = d===today ? "Today" : d===yest ? "Yesterday" : new Date(t).toLocaleDateString("en-US",{timeZone:Z,weekday:"short",month:"short",day:"numeric"})+",";
+  return `Closed ${ds} ${tm} ET`+(l.close_ms?"":" (about)");
+}
+window.closeLabel=closeLabel;
 function noPhoto(img){const p=img.parentNode; img.remove(); p.insertAdjacentHTML('beforeend','<div class="none">'+I.img+'No photo</div>')}
 function card(l){
   // reserve: 1 = IronPlanet's listing said "auctioned with a reserve"; had bids + no sale on a reserve lot = reserve not met
   const rsv = l.reserve===1||l.reserve===true;
   const sb = (l.status==="no_bids" ? '<span class="b nb">No bids</span>'+(rsv?'<span class="b rsv">Reserve</span>':'') : (rsv ? '<span class="b un rsv">Reserve not met</span>' : '<span class="b un">Unsold</span>')) + (window._liveRecent&&window._liveRecent.has(l.item) ? '<span class="justin">Just closed</span>' : '');
+  // listed for sale on IronPlanet right now outside an auction (seen by the availability check)
+  const mkb = l.market ? `<span class="b mk">${esc(l.market.kind)}${l.market.price?" "+esc(money(l.market.price)):""}</span>` : "";
   const rlb = l.is_relisted ? `<span class="b rlb">${I.relist}Relisted</span>` : "";
   const relistAmt=(()=>{ const rp=l.relist_price; if(!rp) return "Relisted price not listed";
     const n=p=>{const x=parseFloat(String(p||"").replace(/[^\d.]/g,"")); return isNaN(x)?null:x};
@@ -648,11 +661,11 @@ function card(l){
   const priceLbl = l.status==="no_bids" ? "Opening price, no bids"+(rsv?" · had a reserve":"") : (rsv ? "High bid, reserve not met" : (l.bids ? "High bid, didn't sell" : "Didn't sell"));
   const sv = saved.has(l.item);
   return `<article class="card${l.is_relisted?" rl":""}" data-item="${l.item}">
-    <div class="ph"><a href="${esc(l.url)}" target="_blank" rel="noopener" style="position:absolute;inset:0;display:block" aria-label="Open ${esc(l.name||l.title)} on IronPlanet"><img loading="lazy" referrerpolicy="no-referrer" src="${l.photo}" alt="${esc(l.name||l.title)}" onerror="noPhoto(this)"></a><div class="badges">${sb}${rlb}</div><button class="star${sv?" on":""}" data-act="save" aria-label="${sv?"Remove from saved":"Save"}">${I.star}</button></div>
+    <div class="ph"><a href="${esc(l.url)}" target="_blank" rel="noopener" style="position:absolute;inset:0;display:block" aria-label="Open ${esc(l.name||l.title)} on IronPlanet"><img loading="lazy" referrerpolicy="no-referrer" src="${l.photo}" alt="${esc(l.name||l.title)}" onerror="noPhoto(this)"></a><div class="badges">${sb}${rlb}${mkb}</div><button class="star${sv?" on":""}" data-act="save" aria-label="${sv?"Remove from saved":"Save"}">${I.star}</button></div>
     <div class="body">
       <h3 class="title">${esc(l.name||l.title)}</h3>
       <div class="pr"><span class="price">${esc(money(l.price))}</span><span class="plbl">${priceLbl}</span></div>
-      <div class="facts"><div>${I.pin}<span>${esc(l.location||"")} ${mi}</span></div><div>${I.cal}<span>Closed ${esc(shortDate(l.close_ms))}</span></div>${l.usage?`<div>${I.gauge}<span>${esc(l.usage)}</span></div>`:""}</div>
+      <div class="facts"><div>${I.pin}<span>${esc(l.location||"")} ${mi}</span></div><div>${I.cal}<span class="ctime">${esc(closeLabel(l))}</span></div>${l.usage?`<div>${I.gauge}<span>${esc(l.usage)}</span></div>`:""}</div>
       <div class="tags"><span class="tag">${esc(l.site||"IronPlanet")}</span><span class="tag">#${esc(l.item)}</span></div>
       ${rl}
       <div class="row"><a href="${esc(l.url)}" target="_blank" rel="noopener">View on IronPlanet ${I.out}</a><button data-act="hide">${hidden.has(l.item)?"Unhide":"Hide"}</button></div>
@@ -692,7 +705,7 @@ document.addEventListener("click", e=>{
     else { hidden.has(id)?hidden.delete(id):hidden.add(id); LS.set("hidden",[...hidden]); toast(hidden.has(id)?"Hidden on this device":"Unhidden"); }
     render(); return;
   }
-  const pg = b.parentNode;
+  const pg = b.parentNode; if(!pg) return;   // button was re-drawn by its own handler (e.g. auction links)
   if(pg.id==="status"||pg.id==="relisted"){ st[pg.id]=b.dataset.v; save(); syncUI(); load(); }
 });
 $("#saved").onclick=()=>{st.savedOnly=!st.savedOnly;save();syncUI();render()};
