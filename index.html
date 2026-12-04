@@ -251,7 +251,7 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
   <div class="sumrow"><div id="sub">Loading…</div><div class="meta2" id="locLbl"></div></div>
 
   <div class="grid" id="grid"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
-  <div class="empty" id="empty" hidden><b>No lots match these filters</b>Try a wider date range or clear the search.</div>
+  <div class="empty" id="empty" hidden><b>No lots match these filters</b><span id="emptyHint">Try a wider date range or clear the search.</span></div>
   <button class="pillbtn more" id="more" hidden>Show more lots</button>
   <div class="foot" id="foot"></div>
 </main>
@@ -339,6 +339,126 @@ function wireControls(){
 
 window.catMatch=catMatch; window.renderCats=renderCats; window.renderSorts=renderSorts; window.renderBrackets=renderBrackets; window.catState=catState; window.defaultCatState=defaultCatState; window.enabledCats=enabledCats; window.catLabel=catLabel; window.DEF_BRACKETS=DEF_BRACKETS; window.DEF_SORTS=DEF_SORTS; window.bracketOpts=bracketOpts; window.moneyShort=moneyShort;
 
+/* Forgiving search: categories, synonyms, plurals, hyphen/space variants, any word order, light typos. */
+const SYN=[
+ {cats:["dump-trucks"], t:["dump truck","dumptruck","dump","tipper","tipper truck","end dump","end dump truck","tri axle dump","triaxle dump","tri axle","triaxle","tandem dump","haul truck","rock truck","articulated dump","articulated truck"], a:["dump truck","dump body","tipper","haul truck","rock truck","articulated truck","transfer dump","super dump","end dump truck"]},
+ {cats:["skid-steers"], t:["skid steer","skidsteer","skid","ssl","compact track loader","ctl","track loader","multi terrain loader","mtl","track steer"], a:["skid steer","skidsteer","compact track loader","track loader","multi terrain loader"]},
+ {cats:["excavators"], mini:true, t:["mini excavator","mini ex","mini exc","compact excavator","mini digger","mini hoe"], a:["mini excavator","mini ex","compact excavator"]},
+ {cats:["excavators"], t:["excavator","trackhoe","track hoe","hoe","digger","excavater","escavator"], a:["excavator","trackhoe","track hoe"]},
+ {cats:["wheel-loaders"], t:["loader","wheel loader","front end loader","frontend loader","payloader","pay loader","wheeled loader","rubber tire loader"], a:["wheel loader","front end loader","articulated loader"]},
+ {cats:["semi-trucks"], t:["semi","semi truck","semi tractor","tractor truck","truck tractor","road tractor","highway tractor","day cab","daycab","sleeper","sleeper truck","sleeper cab","18 wheeler","big rig","over the road"], a:["truck tractor","day cab","sleeper","semi","road tractor"]},
+ {cats:["flatbed-trucks"], t:["flatbed","flat bed","flatbed truck","flat deck","flatdeck","stake bed","stakebed","stake truck","stake body","platform truck","rollback","roll back"], a:["flatbed","flat bed","flat deck","stake bed","platform","rollback","roll back"]},
+ {cats:["pickup-trucks"], t:["pickup","pick up","pickup truck","pick up truck","half ton","threequarter ton","1 ton","one ton","light truck","light duty truck"], a:["pickup","pick up"]},
+ {cats:["forklifts"], t:["forklift","fork lift","fork truck","telehandler","tele handler","telescopic forklift","lift truck","reach forklift","rough terrain forklift","zoom boom","lull","skytrak","sky trak","reach truck"], a:["forklift","fork lift","telehandler","lift truck","reach truck"]},
+ {cats:["trailers"], t:["trailer","lowboy","low boy","tag trailer","tagalong","tag along","gooseneck","goose neck","equipment trailer","drop deck","step deck"], a:["trailer","lowboy","gooseneck","dolly"]},
+ {cats:["generators"], t:["generator","genset","gen set","gen","light tower","light plant"], a:["generator","genset","gen set"]},
+ {cats:["compressors"], t:["compressor","air compressor","air comp","aircompressor"], a:["compressor"]},
+ {cats:["backhoes"], t:["backhoe","back hoe","loader backhoe","backhoe loader","tlb","tractor loader backhoe"], a:["backhoe"]},
+ {cats:["dozers"], t:["dozer","bulldozer","bull dozer","crawler","crawler dozer","crawler tractor","track dozer"], a:["dozer","crawler"]},
+ {cats:["cranes"], t:["crane","boom truck","picker","knuckle boom","digger derrick"], a:["crane","boom truck","knuckle boom","digger derrick"]},
+ {cats:[], t:["bucket truck","cherry picker","aerial truck","lineman truck","utility bucket truck"], a:["bucket truck","aerial device","cherry picker"]},
+ {cats:[], t:["water truck","water tanker","water wagon","water tank truck"], a:["water truck","water tank","water wagon"]},
+ {cats:["service-trucks"], t:["service truck","mechanic truck","mechanics truck","utility truck","lube truck","service body"], a:["service truck","service body","mechanic","utility truck","lube truck"]},
+ {cats:["aerial-lifts"], t:["boom lift","man lift","manlift","scissor lift","scissor","aerial lift","aerial","lift"], a:["boom lift","man lift","manlift","scissor lift","aerial"]},
+ {cats:["graders"], t:["grader","motor grader","road grader","maintainer","scraper"], a:["grader","scraper"]},
+ {cats:["compactors-pavers"], t:["roller","compactor","packer","paver","asphalt","drum roller","smooth drum","padfoot","sheepsfoot"], a:["roller","compactor","paver","asphalt"]},
+ {cats:["welders"], t:["welder","welding machine","welding"], a:["welder","weld"]},
+ {cats:["utility-vehicles"], t:["utv","side by side","sxs","gator","mule","rtv"], a:["utility vehicle","utv","gator","mule"]},
+ {cats:["attachments"], t:["attachment","attachments"], a:["attachment"]},
+ {cats:["shoring"], t:["trench box","trench shield","shoring","shore box","manhole box"], a:["trench","shoring","shore box"]},
+ {cats:["mowers"], t:["mower","lawn mower","zero turn","zeroturn"], a:["mower","zero turn"]},
+];
+const _sg=w=>{ if(w.length<=3||/\d/.test(w)) return w; if(/ies$/.test(w)) return w.slice(0,-3)+"y"; if(/(sses|xes|ches|shes|zes)$/.test(w)) return w.slice(0,-2); if(/ss$/.test(w)||/us$/.test(w)) return w; if(/s$/.test(w)) return w.slice(0,-1); return w; };
+function srNorm(s){
+  s=String(s||"").toLowerCase().replace(/\b1\/2\b|\bhalf[\s-]ton\b/g," half ").replace(/\b3\/4\b/g," threequarter ").replace(/&/g," and ")
+    .replace(/(\d)\s*-\s*ton/g,"$1 ton").replace(/[\/\-_.,()+#:;'"!?]/g," ").replace(/\s+/g," ").trim();
+  return s?s.split(" ").map(_sg):[];
+}
+function _dist(a,b,max){ // optimal string alignment distance with early exit
+  if(Math.abs(a.length-b.length)>max) return max+1;
+  const d=[]; for(let i=0;i<=a.length;i++){ d[i]=[i]; } for(let j=0;j<=b.length;j++) d[0][j]=j;
+  for(let i=1;i<=a.length;i++){ let rowMin=1e9; for(let j=1;j<=b.length;j++){ const c=a[i-1]===b[j-1]?0:1;
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+    rowMin=Math.min(rowMin,d[i][j]); } if(rowMin>max) return max+1; }
+  return d[a.length][b.length];
+}
+const _tol=w=>w.length>=8?2:w.length>=5?1:0;
+let _SYNIDX=null;
+function _synIdx(){
+  if(_SYNIDX) return _SYNIDX;
+  const groups=SYN.map(g=>({...g, ta:g.t.map(x=>srNorm(x).join(" ")), aa:g.a.map(x=>srNorm(x).join(" "))}));
+  // every category label and custom category is also a search term for itself
+  const cats=(window.CATS_DEFAULT||[]).map(c=>({cats:[c.id], ta:[srNorm(c.label).join(" "), srNorm(c.id).join(" ")], aa:[]}));
+  const map=new Map();
+  for(const g of groups.concat(cats)) for(const t of g.ta){ if(!t) continue; if(!map.has(t)) map.set(t,[]); map.get(t).push(g); map.set(t.replace(/ /g,""),map.get(t)); }
+  _SYNIDX={map, single:[...map.keys()].filter(k=>!k.includes(" ")&&k.length>=5)};
+  return _SYNIDX;
+}
+function _hay(l){
+  if(l._hy) return l._hy;
+  const lab=(window.catLabel?catLabel(l.category):"")||"";
+  const toks=srNorm([l.name,l.title,l.location,l.site,l.usage,lab,String(l.category||"").replace(/-/g," "),l.item].join(" "));
+  const str=" "+toks.join(" ")+" ";
+  return l._hy={toks, set:new Set(toks), str, comp:toks.join("")};
+}
+function _customHit(l, words){
+  const cs=(st.cats&&st.cats.custom)||[];
+  for(const c of cs){ const nm=srNorm(c.label).join(" "); if(nm&&nm===words){ return catMatch(l,c.id); } }
+  return null;
+}
+function srParse(q){
+  const w=srNorm(q), idx=_synIdx(), parts=[];
+  for(let i=0;i<w.length;){
+    let hit=null, n=0;
+    for(let k=Math.min(4,w.length-i);k>=1;k--){ const ph=w.slice(i,i+k).join(" "); const gs=idx.map.get(ph)||(k>1?idx.map.get(w.slice(i,i+k).join("")):null); if(gs){ hit={ph,gs,fuzzy:false}; n=k; break; } }
+    if(!hit&&w[i].length>=5){ // typo in a single trigger word ("excavater", "forklfit")
+      let best=null, bd=9; for(const k of idx.single){ const d=_dist(w[i],k,_tol(w[i])); if(d<=_tol(w[i])&&d<bd){ bd=d; best=k; } }
+      if(best){ hit={ph:best,gs:idx.map.get(best),fuzzy:true}; n=1; }
+    }
+    if(hit){ parts.push({type:"syn",...hit}); i+=n; } else { parts.push({type:"word",w:w[i]}); i++; }
+  }
+  return {parts, words:w.join(" ")};
+}
+// returns 0 = no match; higher = better (3 category / exact synonym, 2 exact words, 1 typo-tolerant)
+function srScore(l, P){
+  if(!P.parts.length) return 1;
+  const h=_hay(l); let score=4, any=false;
+  const ch=_customHit(l,P.words); if(ch===true) return 4;
+  for(const p of P.parts){
+    if(p.type==="syn"){
+      let ok=0;
+      for(const g of p.gs){
+        if(g.cats.includes(l.category)&&(!g.mini||/ (?:mini|compact) /.test(h.str))) { ok=Math.max(ok,3); }
+        if(!p.fuzzy&&h.str.includes(" "+p.ph+" ")) ok=Math.max(ok, !g.cats.length||g.cats.includes(l.category)?4:3);
+        else if(g.aa.some(a=>a&&h.str.includes(" "+a+" "))) ok=Math.max(ok, g.cats.length&&!g.cats.includes(l.category)?2:3);
+        else if(g.aa.some(a=>a&&!a.includes(" ")&&h.comp.includes(a))) ok=Math.max(ok,2);
+      }
+      if(!ok) return 0;
+      if(p.fuzzy) ok=Math.min(ok,1);
+      score=Math.min(score,ok); any=true;
+    } else {
+      const w=p.w;
+      if(h.set.has(w)){ score=Math.min(score,2); continue; }
+      if(/\d/.test(w)&&/[a-z]/.test(w)&&h.comp.includes(w)){ score=Math.min(score,2); continue; }
+      if(/\d/.test(w)){ if(h.toks.some(t=>t.startsWith(w)&&/^[a-z]*$/.test(t.slice(w.length)))){ score=Math.min(score,2); continue; } return 0; }
+      if(w.length>=3&&h.toks.some(t=>t.startsWith(w))){ score=Math.min(score,2); continue; }
+      if(w.length>=4&&h.comp.includes(w)){ score=Math.min(score,2); continue; }
+      const tol=_tol(w); if(tol&&!(P.vocab&&P.vocab.has(w))&&h.toks.some(t=>_dist(w,t,tol)<=tol)){ score=Math.min(score,1); continue; }
+      return 0;
+    }
+  }
+  return score;
+}
+function searchLots(list, q){
+  q=(q||"").trim(); if(!q) return list;
+  const P=srParse(q), out=[];
+  P.vocab=new Set(); for(const l of list) for(const t of _hay(l).toks) P.vocab.add(t);
+  for(const l of list){ const s=srScore(l,P); if(s>0){ l._sr=s; out.push(l); } }
+  return out;
+}
+window.searchLots=searchLots; window.srParse=srParse; window.srScore=srScore; window.srNorm=srNorm;
+
 
 const $ = s => document.querySelector(s);
 const LS = { get:(k,d)=>{try{const v=localStorage.getItem("ipu_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set:(k,v)=>{try{localStorage.setItem("ipu_"+k,JSON.stringify(v))}catch(e){}} };
@@ -389,7 +509,6 @@ async function fetchData(){
   const d=await r.json(); d.checked=d.checked||d.generated; ALL=d.lots||[]; meta=d; return d;
 }
 function applyQuery(){
-  const words=st.q.toLowerCase().split(/\s+/).filter(Boolean);
   const since=st.days?etDay(parseInt(st.days)-1):null, maxm=st.miles?parseFloat(st.miles):null;
   let out=ALL.filter(l=>{
     if(st.bracket){ const p=l.price_n, parts=String(st.bracket).split("-"), lo=parts[0]===""?null:parseFloat(parts[0]), hi=parts[1]===""?null:parseFloat(parts[1]); if(p==null) return false; if(lo!=null&&p<lo) return false; if(hi!=null&&p>=hi) return false; }
@@ -397,14 +516,14 @@ function applyQuery(){
     if(st.relisted==="fresh"&&l.is_relisted) return false;
     if(st.relisted==="relisted"&&!l.is_relisted) return false;
     if(since&&!(l.close_date&&l.close_date>=since)) return false;
-    if(words.length){const h=((l.title||"")+" "+(l.location||"")+" "+(l.name||"")).toLowerCase(); for(const w of words) if(!h.includes(w)&&l.item!==w) return false;}
     return true;
   });
+  if(st.q){ out=searchLots(out,st.q); window._qWider=out.length?0:searchLots(ALL,st.q).length; } else window._qWider=0;
   window._preCatLots=out.map(l=>l);
   out=out.filter(l=>!st.cat||(window.catMatch?catMatch(l,st.cat):l.category===st.cat));
   out=out.map(l=>{const m=(l.lat!=null)?Math.round(hav(vpt.lat,vpt.lon,l.lat,l.lon)):null; return {...l,miles:m,miles_exact:!!l.geo_exact,photo:l.photo_url};});
   if(maxm!=null) out=out.filter(l=>l.miles!=null&&l.miles<=maxm);
-  out.sort(SORTS[st.sort]||SORTS.biggest);
+  const srt=SORTS[st.sort]||SORTS.biggest; out.sort(st.q?((a,b)=>(b._sr||0)-(a._sr||0)||srt(a,b)):srt);
   return out;
 }
 async function load(refetch){
@@ -457,6 +576,7 @@ function render(){
   $("#sCount").textContent = v.length.toLocaleString(); $("#sRel").textContent = rel.toLocaleString();
   $("#sub").innerHTML = `Showing <b>${Math.min(shown,v.length).toLocaleString()}</b> of <b>${v.length.toLocaleString()}</b> lots` + (window._stat ? " · "+window._stat : "");
   if(window.renderCats) renderCats();
+  const eh=$("#emptyHint"); if(eh) eh.textContent = (st.q&&!v.length&&window._qWider) ? `${window._qWider} lot${window._qWider===1?"":"s"} match \"${st.q}\" outside these filters. Try Closed: All dates, or tap All in the categories.` : "Try a wider date range or clear the search.";
 }
 
 const ago0=t=>{const m=Math.round((Date.now()/1000-t)/60);return m<1?"now":m<60?m+" min":Math.round(m/60)+" hr"};

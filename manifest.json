@@ -1,7 +1,7 @@
 {
   "name": "Lot Radar",
   "short_name": "Lot Radar",
-  "description": "Unsold and no-bid IronPlanet, TruckPlanet and GovPlanet lots, biggest first.",
+  "description": "Unsold and no-bid IronPlanet, TruckPlanet and GovPlanet lots.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
