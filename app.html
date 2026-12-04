@@ -100,7 +100,7 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
 .badges{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 64px)}
 .b{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:750;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 2px 8px -3px rgba(0,0,0,.25);letter-spacing:.01em}
 .b::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-.b.nb{color:var(--red)}.b.un{color:var(--blue)}
+.b.nb{color:var(--red)}.b.un{color:var(--blue)}.b.rsv{color:#9a5b00;background:#fff4dc}
 .b.rlb{background:var(--acc);color:var(--ink)}.b.rlb::before{display:none}
 .b.rlb svg{width:13px;height:13px}
 .star{position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px -3px rgba(0,0,0,.25);transition:transform .2s}
@@ -580,14 +580,16 @@ const I={
 const shortDate = ms => ms ? new Date(ms).toLocaleDateString("en-US",{timeZone:"America/Detroit",weekday:"short",month:"short",day:"numeric"}) : "";
 function noPhoto(img){const p=img.parentNode; img.remove(); p.insertAdjacentHTML('beforeend','<div class="none">'+I.img+'No photo</div>')}
 function card(l){
-  const sb = (l.status==="no_bids" ? '<span class="b nb">No bids</span>' : '<span class="b un">Unsold</span>') + (window._liveRecent&&window._liveRecent.has(l.item) ? '<span class="justin">Just closed</span>' : '');
+  // reserve: 1 = IronPlanet's listing said "auctioned with a reserve"; had bids + no sale on a reserve lot = reserve not met
+  const rsv = l.reserve===1||l.reserve===true;
+  const sb = (l.status==="no_bids" ? '<span class="b nb">No bids</span>'+(rsv?'<span class="b rsv">Reserve</span>':'') : (rsv ? '<span class="b un rsv">Reserve not met</span>' : '<span class="b un">Unsold</span>')) + (window._liveRecent&&window._liveRecent.has(l.item) ? '<span class="justin">Just closed</span>' : '');
   const rlb = l.is_relisted ? `<span class="b rlb">${I.relist}Relisted</span>` : "";
   const relistAmt=(()=>{ const rp=l.relist_price; if(!rp) return "Relisted price not listed";
     const n=p=>{const x=parseFloat(String(p||"").replace(/[^\d.]/g,"")); return isNaN(x)?null:x};
     return "Relisted at "+money(rp)+(n(rp)!=null&&n(l.price)!=null&&n(rp)===n(l.price)?" — same price":""); })();
-  const rl = l.is_relisted ? `<div class="rlbox">${I.relist}<div><b>Sells again${l.relist_auction_date?" "+esc(dateOnly(l.relist_auction_date)):""}</b><small class="rp">${esc(relistAmt)}</small><small>${esc(l.relist_auction_name||"")}${l.relist_close_ms?" · closes "+esc(fmtET(l.relist_close_ms)):""}</small></div></div>` : "";
+  const rl = l.is_relisted ? `<div class="rlbox">${I.relist}<div><b>Sells again${l.relist_auction_date?" "+esc(dateOnly(l.relist_auction_date)):""}</b><small class="rp">${esc(relistAmt)}</small><small>${esc(l.relist_auction_name||"")}${(l.relist_reserve===1||l.relist_reserve===true)?" · has a reserve":""}${l.relist_close_ms?" · closes "+esc(fmtET(l.relist_close_ms)):""}</small></div></div>` : "";
   const mi = l.miles!=null ? `<span class="mi">${l.miles.toLocaleString()}${l.miles_exact?"":"±"} mi away</span>` : "";
-  const priceLbl = l.status==="no_bids" ? "Opening price, no bids" : (l.bids ? "High bid, didn't sell" : "Didn't sell");
+  const priceLbl = l.status==="no_bids" ? "Opening price, no bids"+(rsv?" · had a reserve":"") : (rsv ? "High bid, reserve not met" : (l.bids ? "High bid, didn't sell" : "Didn't sell"));
   const sv = saved.has(l.item);
   return `<article class="card${l.is_relisted?" rl":""}" data-item="${l.item}">
     <div class="ph"><a href="${esc(l.url)}" target="_blank" rel="noopener" style="position:absolute;inset:0;display:block" aria-label="Open ${esc(l.name||l.title)} on IronPlanet"><img loading="lazy" referrerpolicy="no-referrer" src="${l.photo}" alt="${esc(l.name||l.title)}" onerror="noPhoto(this)"></a><div class="badges">${sb}${rlb}</div><button class="star${sv?" on":""}" data-act="save" aria-label="${sv?"Remove from saved":"Save"}">${I.star}</button></div>
@@ -609,7 +611,7 @@ function render(){
   $("#sCount").textContent = v.length.toLocaleString(); $("#sRel").textContent = rel.toLocaleString();
   $("#sub").innerHTML = window._qItem ? `Item # <b>${esc(window._qItem)}</b>: <b>${v.length}</b> match${v.length===1?"":"es"} · searching all lots (filters ignored)` : `Showing <b>${Math.min(shown,v.length).toLocaleString()}</b> of <b>${v.length.toLocaleString()}</b> lots` + (window._stat ? " · "+window._stat : "");
   if(window.renderCats) renderCats();
-  if(window.lrLiveCounts) lrLiveCounts();
+  if(window.lrLiveCounts) lrLiveCounts(true);
   const eh=$("#emptyHint"); if(eh) eh.textContent = window._qItem ? `No lot with item number containing ${window._qItem}. It may have sold (sold lots are removed) or not be in Lot Radar.` : (st.q&&!v.length&&window._qWider) ? `${window._qWider} lot${window._qWider===1?"":"s"} match \"${st.q}\" outside these filters. Try Closed: All dates, or tap All in the categories.` : "Try a wider date range or clear the search.";
 }
 
@@ -680,7 +682,8 @@ window.applyLive=function(L,quiet){
 };
 // "in your list" = this auction's unsold lots you can actually see right now (after your filters / hidden / saved-only).
 // The rest: outside the US or not equipment (app rules), or hidden by your filters. Recounted on every render.
-function lrLiveCounts(){
+function lrLiveCounts(fromRender){
+  if(!window._lrQueried) return;   // your filtered list isn't built yet: keep the plain listed count
   const L=window._lastLive; if(!L||!L.active) return;
   let vis; try{ vis=new Set((typeof visible==="function"?visible():lots||[]).map(l=>String(l.item))); }catch(e){ return; }
   document.querySelectorAll("#liveBar .lb-list").forEach(el=>{ const a=(L.auctions||[]).find(x=>String(x.gid||"")===el.dataset.g); if(a&&a.listed) el.textContent=a.listed.filter(i=>vis.has(String(i))).length; });
@@ -694,6 +697,7 @@ function lrLiveWhy(){
   if(parts.length) toast(parts.join(" "));
 }
 window.lrLiveCounts=lrLiveCounts;
+{ const _aq=applyQuery; applyQuery=function(){ const r=_aq.apply(this,arguments); if(ALL&&ALL.length) window._lrQueried=true; return r; }; }
 
 $("#filtToggle").onclick=()=>{const o=$("#bar").classList.toggle("open");$("#filtToggle").setAttribute("aria-expanded",o)};
 wireControls();
