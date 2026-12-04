@@ -192,10 +192,10 @@ function render(){
 }
 
 function status(){
-  if(!meta) return; const age=Date.now()/1000-meta.generated, fresh=age<45*60;
+  if(!meta) return; const age=Date.now()/1000-meta.generated, fresh=age<3*3600;
   $("#dot").classList.toggle("on",fresh);
   const n=(meta.status&&meta.status.active_auctions)||0;
-  $("#liveTxt").textContent=fresh?(meta.status&&meta.status.watching?`Live · ${n} auction${n===1?"":"s"}`:"Live"):"Updating soon";
+  $("#liveTxt").textContent=fresh?(meta.status&&meta.status.watching?`Live · ${n} auction${n===1?"":"s"}`:"Live"):"Not updated lately";
   const ago=t=>{if(!t) return "never";const m=Math.round((Date.now()/1000-t)/60);return m<1?"just now":m<60?m+" min ago":Math.round(m/60)+" hr ago"};
   window._stat=`list updated ${ago(meta.generated)} · relists checked ${ago(meta.status&&meta.status.last_relist_check)}`;
   render();
