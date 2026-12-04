@@ -506,7 +506,7 @@ async function geo(v){
 }
 async function fetchData(){
   const r=await fetch("./lots.json?t="+Math.floor(Date.now()/60000),{cache:"no-store"}); if(!r.ok) throw 0;
-  const d=await r.json(); d.checked=d.checked||d.generated; ALL=d.lots||[]; meta=d; return d;
+  const d=await r.json(); d.checked=d.checked||d.generated; ALL=(d.lots||[]).filter(l=>!l.sold&&l.status!=="sold"); meta=d; return d;
 }
 function applyQuery(){
   const since=st.days?etDay(parseInt(st.days)-1):null, maxm=st.miles?parseFloat(st.miles):null;
