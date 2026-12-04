@@ -220,6 +220,26 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
 .auc .lv{font-style:normal;font-size:.68rem;font-weight:800;color:#fff;background:#e5484d;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:middle}
 .linkbtn{border:0;background:none;padding:0;color:var(--blue,#2563eb);font-weight:650;cursor:pointer;text-decoration:underline}
 body.noscroll{overflow:hidden}
+
+.sumright{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.viewtog{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px}
+.viewtog button{border:0;background:none;height:32px;padding:0 14px;border-radius:999px;font-weight:650;font-size:.85rem;cursor:pointer}
+.viewtog button.on{background:#111315;color:#fff}
+@media(max-width:700px){.sumrow{flex-wrap:wrap}.sumright{flex-direction:row-reverse;width:100%;justify-content:space-between;align-items:center}}
+.mapwrap{margin:4px 0 18px}.mapwrap[hidden]{display:none}
+#map{height:calc(100vh - 230px);min-height:420px;border-radius:22px;border:1px solid var(--line);overflow:hidden;background:#eef0ee}
+.mapnote{font-size:.78rem;color:var(--muted,#6b6f76);margin-top:6px}
+.lr-pin{width:14px;height:14px;border-radius:50%;background:#f5b400;border:2px solid #111315;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.lr-pin.ap{background:#fff;border-style:dashed}
+.lr-home{width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 2px #2563eb,0 2px 6px rgba(0,0,0,.4)}
+.leaflet-popup-content{margin:10px 12px;width:230px!important}
+.mpc img{width:100%;height:120px;object-fit:cover;border-radius:12px;display:block;background:#eee}
+.mpc h4{margin:8px 0 2px;font-size:.92rem;line-height:1.25}
+.mpc .mpp{font-weight:800;font-size:1rem;margin-top:2px}.mpc .mpp small{font-weight:600;color:var(--muted,#6b6f76);margin-left:6px;font-size:.75rem}
+.mpc .ml{font-size:.78rem;color:#444;margin-top:3px}
+.mpc .bb{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}.mpc .bb .b{padding:3px 8px;font-size:.68rem;box-shadow:none;border:1px solid var(--line)}
+.mpc a.go{display:block;text-align:center;margin-top:8px;background:#f5b400;color:#111315;font-weight:750;border-radius:999px;padding:8px 0;text-decoration:none}
+.marker-cluster div{font-weight:800}
 </style>
 </head>
 <body>
@@ -278,7 +298,8 @@ body.noscroll{overflow:hidden}
   <div class="aucrow" id="aucrow"><span class="lbl">Auction</span><button type="button" id="aucBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10"/><path d="m16 16 6-6M8 8l6-6M9 7l8 8M21 11l-8-8"/></svg><span>All auctions</span><svg class="chev" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
   <div class="catrow" id="catrow" role="tablist" aria-label="Categories"></div>
   <div class="livebar" id="liveBar" hidden></div>
-  <div class="sumrow"><div id="sub">Loading…</div><div class="meta2" id="locLbl"></div></div>
+  <div class="sumrow"><div id="sub">Loading…</div><div class="sumright"><div class="viewtog" id="viewTog" role="tablist" aria-label="View as"><button type="button" data-v="list" class="on" aria-selected="true">List</button><button type="button" data-v="map" aria-selected="false">Map</button></div><div class="meta2" id="locLbl"></div></div></div>
+  <div class="mapwrap" id="mapWrap" hidden><div id="map" aria-label="Map of lots"></div><div class="mapnote" id="mapNote"></div></div>
 
   <div class="sheet" id="aucSheet" hidden role="dialog" aria-label="Pick an auction"><div class="sheet-card"><div class="sheet-h"><b>Pick an auction</b><button type="button" id="aucClose" aria-label="Close">✕</button></div><div class="auclist" id="aucList"></div></div></div>
   <div class="grid" id="grid"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
@@ -682,6 +703,7 @@ function render(){
   if(window.aucBtnSync) aucBtnSync();
   if(window.renderCats) renderCats();
   if(window.lrLiveCounts) lrLiveCounts(true);
+  if(window.lrMapRender) lrMapRender(v);
   const eh=$("#emptyHint"); if(eh) eh.textContent = window._qItem ? `No lot with item number containing ${window._qItem}. It may have sold (sold lots are removed) or not be in Lot Radar.` : (st.q&&!v.length&&window._qWider) ? `${window._qWider} lot${window._qWider===1?"":"s"} match \"${st.q}\" outside these filters. Try Closed: All dates, or tap All in the categories.` : "Try a wider date range or clear the search.";
 }
 
@@ -768,6 +790,74 @@ function lrLiveWhy(){
 }
 window.lrLiveCounts=lrLiveCounts;
 { const _aq=applyQuery; applyQuery=function(){ const r=_aq.apply(this,arguments); if(ALL&&ALL.length) window._lrQueried=true; return r; }; }
+
+// ---- Map view (List | Map toggle). Leaflet + OpenStreetMap tiles, self-hosted Leaflet, loaded only when Map is opened.
+// Shows exactly the lots the list would show (filters, auction, search), clustered; tap a pin for a compact card.
+let VIEW="list", LMAP=null, LCL=null, LMAPKEY="", _leaf=null;
+let ME=null, _meAsked=false, ME_MK=null;   // this viewer's spot, in memory only (never saved by the map)
+// Where is "you are here"? Device location (asked only when the map is first opened) -> else the location already
+// saved for distances (ZIP / earlier "use my location") -> else no marker, map just fits the lots.
+function lrWhereAmI(){
+  return new Promise(done=>{
+    const fallback=()=>{ const z=st.zip||""; if(z&&z!=="49339"&&typeof vpt!=="undefined"&&vpt&&vpt.lat!=null) done({lat:vpt.lat,lon:vpt.lon,src:"saved",label:vpt.label}); else done(null); };
+    if(_meAsked){ done(ME); return; } _meAsked=true;
+    if(!navigator.geolocation){ fallback(); return; }
+    navigator.geolocation.getCurrentPosition(p=>done({lat:p.coords.latitude,lon:p.coords.longitude,src:"device"}), fallback, {timeout:10000,maximumAge:600000});
+  }).then(m=>{ ME=m; return m; });
+}
+function lrLoadLeaflet(){
+  if(_leaf) return _leaf;
+  const css=h=>{const l=document.createElement("link");l.rel="stylesheet";l.href=h;document.head.appendChild(l)};
+  const js=src=>new Promise((ok,bad)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=bad;document.head.appendChild(s)});
+  css("./vendor/leaflet.css"); css("./vendor/MarkerCluster.css"); css("./vendor/MarkerCluster.Default.css");
+  return _leaf=js("./vendor/leaflet.js").then(()=>js("./vendor/leaflet.markercluster.js"));
+}
+function lrPopup(l){
+  const st=l.status==="no_bids"?'<span class="b nb">No bids</span>':((l.reserve===1||l.reserve===true)?'<span class="b un">Reserve not met</span>':'<span class="b un">Unsold</span>');
+  const extra=(l.is_relisted?'<span class="b rlb">Relisted</span>':"")+(l.market?`<span class="b mk">${esc(l.market.kind)}</span>`:"");
+  const pl=l.status==="no_bids"?"opening, no bids":(l.bids?"high bid":"");
+  return `<div class="mpc">${l.photo_url?`<img src="${esc(l.photo_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}<h4>${esc(l.name||l.title)}</h4>
+    <div class="mpp">${esc(money(l.price))}<small>${pl}</small></div>
+    <div class="ml">${esc(l.location||"")}${l.miles!=null?` · ${l.miles.toLocaleString()}${l.geo_exact?"":"±"} mi`:""}</div>
+    <div class="ml">${esc(window.closeLabel?closeLabel(l):"")}</div>
+    <div class="bb">${st}${extra}</div>
+    <a class="go" href="${esc(l.url)}" target="_blank" rel="noopener">View on IronPlanet ↗</a></div>`;
+}
+function lrMapRender(v){
+  const mw=document.getElementById("mapWrap"); if(!mw) return;
+  const isMap=VIEW==="map";
+  mw.hidden=!isMap; ["grid","more"].forEach(id=>{const e=document.getElementById(id); if(e) e.style.display=isMap?"none":"";});
+  if(!isMap) return;
+  lrLoadLeaflet().then(()=>{
+    if(!LMAP){
+      LMAP=L.map("map",{zoomControl:true,scrollWheelZoom:true,worldCopyJump:true}).setView([39.5,-95],4);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(LMAP);
+      LCL=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:45}); LMAP.addLayer(LCL);
+    }
+    setTimeout(()=>LMAP.invalidateSize(),50);
+    lrWhereAmI().then(m=>{ if(!m||!LMAP) return; if(ME_MK) ME_MK.setLatLng([m.lat,m.lon]); else ME_MK=L.marker([m.lat,m.lon],{icon:L.divIcon({className:"",html:'<div class="lr-home"></div>',iconSize:[18,18]}),title:"You are here",zIndexOffset:1000}).addTo(LMAP).bindTooltip(m.src==="device"?"You are here":"Your saved location"+(m.label?` (${m.label})`:""));
+      lrMapNote(); });
+    const pts=(v||[]).filter(l=>l.lat!=null&&l.lon!=null), key=pts.map(l=>l.item).join(",");
+    if(key===LMAPKEY) return; LMAPKEY=key;
+    LCL.clearLayers();
+    LCL.addLayers(pts.map(l=>{ const m=L.marker([l.lat,l.lon],{icon:L.divIcon({className:"",html:`<div class="lr-pin${l.geo_exact?"":" ap"}"></div>`,iconSize:[14,14]}),title:l.name||l.title});
+      m.bindPopup(()=>lrPopup(l),{maxWidth:250,autoPanPadding:[20,20]}); m.options.lrItem=String(l.item); return m; }));
+    window._mapPts=pts; lrMapNote();
+    if(pts.length){ // open on the main group: skip far-off AK/HI/overseas pins when they're a small share (still on the map)
+      const core=pts.filter(l=>l.lat>24&&l.lat<50&&l.lon>-125&&l.lon<-66), use=core.length>=pts.length*0.9?core:pts;
+      LMAP.fitBounds(L.latLngBounds(use.map(l=>[l.lat,l.lon])),{padding:[30,30],maxZoom:9}); }
+  }).catch(()=>{ document.getElementById("mapNote").textContent="Map couldn't load. Check the connection and try again."; });
+}
+function lrMapNote(){ const pts=window._mapPts||[], ap=pts.filter(l=>!l.geo_exact).length, n=document.getElementById("mapNote"); if(!n) return;
+  n.innerHTML=`${pts.length.toLocaleString()} lots on the map${ap?` · dashed pins (${ap}) are placed by state + distance, not exact`:""}${ME?` · blue dot = ${ME.src==="device"?"you":"your saved location"}`:""}`; }
+window.lrMapRender=lrMapRender;
+window.lrMapPins=()=>LCL?LCL.getLayers().map(m=>m.options.lrItem):null;
+document.addEventListener("click",e=>{
+  const b=e.target.closest("#viewTog button"); if(!b) return;
+  VIEW=b.dataset.v; document.querySelectorAll("#viewTog button").forEach(x=>{x.classList.toggle("on",x===b); x.setAttribute("aria-selected",x===b)});
+  render();
+  if(VIEW==="map") setTimeout(()=>{ const t=document.getElementById("viewTog"); if(t) window.scrollTo({top:Math.max(0,t.getBoundingClientRect().top+window.scrollY-70),behavior:"smooth"}); },80);
+});
 
 $("#filtToggle").onclick=()=>{const o=$("#bar").classList.toggle("open");$("#filtToggle").setAttribute("aria-expanded",o)};
 wireControls();
