@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f5f1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Lot Radar">
+<meta name="description" content="Unsold and no-bid IronPlanet, TruckPlanet and GovPlanet lots.">
+<title>Lot Radar</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="preload" href="./inter.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'Inter';font-style:normal;font-weight:300 900;font-display:swap;src:url(./inter.woff2) format('woff2')}
+:root{--ink:#111315;--ink2:#2a2d31;--mute:#6b6f75;--line:#e4e2dc;--bg:#f6f5f1;--card:#fff;--acc:#f5b400;--acc-soft:#fff4cf;--acc-line:#f1dc92;--red:#c2410c;--red-soft:#fdeee6;--blue:#1d5fb4;--blue-soft:#e8f0fb;--green:#1f8f5a;--r:22px;--wrap:1240px;--ease:cubic-bezier(.2,.7,.2,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;font-size:16px;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","cv11";min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+svg{display:block}
+.wrap{width:min(var(--wrap),100% - 40px);margin-inline:auto}
+
+/* header: floating pill, same as the VandenBerg site */
+.hdr{position:sticky;top:0;z-index:40;padding:calc(env(safe-area-inset-top) + 12px) 12px 0}
+.hdr-in{max-width:var(--wrap);margin:0 auto;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 16px;border-radius:999px;background:rgba(255,255,255,.78);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border:1px solid rgba(17,19,21,.08);box-shadow:0 6px 24px -12px rgba(0,0,0,.18)}
+.brand{display:flex;align-items:center;gap:10px;font-size:1.05rem;font-weight:750;letter-spacing:-.03em;white-space:nowrap}
+.brand-mark{width:32px;height:32px;border-radius:10px;background:var(--acc);display:grid;place-items:center}
+.brand-mark svg{width:20px;height:20px}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;font-weight:600;color:var(--mute);padding:7px 12px;border-radius:999px;background:rgba(17,19,21,.045);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#b9bcc1;flex:none}
+.dot.on{background:var(--green);box-shadow:0 0 0 4px rgba(31,143,90,.16)}
+.sp{flex:1}
+.pillbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:10px 18px;font-size:.92rem;font-weight:650;cursor:pointer;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
+.pillbtn:hover{border-color:#cfccc3;background:#fbfaf7}
+.pillbtn:active{transform:scale(.98)}
+.pillbtn:disabled{opacity:.55;cursor:default}
+.pillbtn svg{width:16px;height:16px}
+.pillbtn.acc{background:var(--acc);border-color:var(--acc)}
+.pillbtn.acc:hover{background:#ffc41f}
+
+/* intro */
+.intro{padding:clamp(28px,5vw,56px) 0 clamp(18px,3vw,28px);display:flex;justify-content:space-between;align-items:flex-end;gap:28px;flex-wrap:wrap}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:.85rem;font-weight:600;color:var(--mute);padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;margin-bottom:18px}
+.eyebrow .dot{background:var(--acc);box-shadow:0 0 0 4px rgba(245,180,0,.18)}
+h1{font-size:clamp(2.3rem,5.6vw,4.4rem);font-weight:800;letter-spacing:-.05em;line-height:.96}
+.lead{margin-top:14px;color:var(--mute);font-size:1.02rem;max-width:44ch}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 20px;min-width:128px}
+.stat b{display:block;font-size:1.9rem;font-weight:800;letter-spacing:-.04em;line-height:1}
+.stat span{display:block;margin-top:6px;font-size:.8rem;font-weight:600;color:var(--mute)}
+.stat.hl{background:var(--acc-soft);border-color:var(--acc-line)}
+
+/* filters */
+.bar{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px;box-shadow:0 10px 30px -22px rgba(0,0,0,.3)}
+.bar-top{display:flex;gap:10px;align-items:center}
+.field{position:relative;display:flex;align-items:center;flex:1;min-width:0}
+.field svg{position:absolute;left:16px;width:18px;height:18px;color:var(--mute);pointer-events:none}
+.field input{width:100%;height:48px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:0 18px 0 44px;font-size:1rem;outline:none;transition:border-color .2s,background .2s,box-shadow .2s}
+.field input::placeholder{color:#8b8f95}
+.field input:focus,select:focus{border-color:var(--ink);background:#fff;box-shadow:0 0 0 4px rgba(245,180,0,.22)}
+#filtToggle{display:none;height:48px}
+.bar-more{display:grid;grid-template-columns:auto auto 1fr;gap:10px 18px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.bar-more>*{min-width:0}
+.tools{grid-column:span 2;justify-content:flex-end}
+.grp{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grp>label,.lbl{font-size:.74rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mute)}
+.seg{display:inline-flex;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px}
+.seg button{border:0;background:none;padding:8px 15px;border-radius:999px;font-size:.88rem;font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap;transition:background .2s}
+.seg button:hover{background:rgba(17,19,21,.05)}
+.seg button.on{background:var(--acc);color:var(--ink);font-weight:750}
+.selects{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(--line);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23111315' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;border-radius:999px;padding:0 36px 0 16px;font-size:.9rem;font-weight:600;cursor:pointer;outline:none;max-width:100%}
+.zipf{display:flex;align-items:center;gap:8px}
+.zipf input{height:42px;width:150px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:0 16px;font-size:.9rem;font-weight:600;outline:none}
+.zipf input:focus{border-color:var(--ink);box-shadow:0 0 0 4px rgba(245,180,0,.22)}
+.tog{display:inline-flex;align-items:center;gap:7px;height:42px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:0 16px;font-size:.9rem;font-weight:650;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.tog svg{width:16px;height:16px}
+.tog.on{background:var(--acc-soft);border-color:var(--acc);color:var(--ink)}
+.sumrow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:22px 4px 14px;color:var(--mute);font-size:.9rem;font-weight:550}
+.sumrow b{color:var(--ink);font-weight:750}
+.sumrow .meta2{font-size:.82rem}
+@media(max-width:700px){.sumrow{flex-direction:column;align-items:flex-start;gap:4px;padding-top:18px}}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px;padding-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px;display:flex;flex-direction:column;transition:transform .3s var(--ease),box-shadow .3s var(--ease),border-color .3s;animation:rise .5s var(--ease) both}
+.card:hover{transform:translateY(-3px);box-shadow:0 22px 40px -24px rgba(0,0,0,.35);border-color:#d6d3ca}
+.card.rl{border-color:var(--acc-line)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ph{position:relative;display:block;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#eceae3,#f4f2ec)}
+.ph img{width:100%;height:100%;object-fit:cover;transition:transform .6s var(--ease)}
+.card:hover .ph img{transform:scale(1.04)}
+.ph .none{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;color:#9a9ea4;font-size:.85rem;font-weight:600}
+.ph .none svg{width:34px;height:34px}
+.badges{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 64px)}
+.b{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:750;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 2px 8px -3px rgba(0,0,0,.25);letter-spacing:.01em}
+.b::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.b.nb{color:var(--red)}.b.un{color:var(--blue)}
+.b.rlb{background:var(--acc);color:var(--ink)}.b.rlb::before{display:none}
+.b.rlb svg{width:13px;height:13px}
+.star{position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px -3px rgba(0,0,0,.25);transition:transform .2s}
+.star:hover{transform:scale(1.08)}
+.star svg{width:19px;height:19px;fill:none;stroke:var(--ink);stroke-width:1.9}
+.star.on svg{fill:var(--acc);stroke:#b98600}
+.body{padding:14px 10px 8px;display:flex;flex-direction:column;gap:10px;flex:1}
+.title{font-size:1.06rem;font-weight:720;letter-spacing:-.02em;line-height:1.28;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.56em}
+.pr{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.price{font-size:1.65rem;font-weight:800;letter-spacing:-.04em;line-height:1}
+.plbl{font-size:.8rem;font-weight:600;color:var(--mute)}
+.facts{display:flex;flex-direction:column;gap:7px;font-size:.88rem;color:var(--ink2);font-weight:520}
+.facts div{display:flex;gap:9px;align-items:center}
+.facts svg{width:16px;height:16px;color:var(--mute);flex:none}
+.facts .mi{color:var(--mute);font-weight:600}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:.74rem;font-weight:650;color:var(--mute);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.rlbox{background:var(--acc-soft);border:1px solid var(--acc-line);border-radius:14px;padding:11px 14px;display:flex;gap:11px;align-items:flex-start}
+.rlbox svg{width:18px;height:18px;flex:none;margin-top:2px}
+.rlbox b{display:block;font-size:.9rem;font-weight:750;letter-spacing:-.01em}
+.rlbox small{display:block;margin-top:2px;font-size:.78rem;color:#6b5a1c;font-weight:550;line-height:1.4}
+.rlbox small.rp{font-size:.88rem;font-weight:750;color:#5a4a12;margin-top:3px}
+.row{display:flex;gap:8px;margin-top:auto;padding-top:4px}
+.row a{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--acc);border-radius:999px;padding:12px 16px;font-size:.92rem;font-weight:750;letter-spacing:-.01em;transition:background .2s,transform .2s}
+.row a:hover{background:#ffc41f}
+.row a svg{width:15px;height:15px}
+.row button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:12px 18px;font-size:.88rem;font-weight:650;color:var(--ink2);cursor:pointer}
+.row button:hover{background:#fbfaf7;border-color:#cfccc3}
+
+.sk{height:430px;border-radius:var(--r);border:1px solid var(--line);background:linear-gradient(100deg,#fff 30%,#f3f1ea 50%,#fff 70%) 0 0/200% 100%;animation:sh 1.3s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.empty{text-align:center;padding:70px 20px;color:var(--mute);background:#fff;border:1px dashed #d6d3ca;border-radius:var(--r)}
+.empty b{display:block;color:var(--ink);font-size:1.15rem;letter-spacing:-.02em;margin-bottom:6px}
+.more{display:flex;margin:22px auto 0}
+.foot{padding:36px 0 calc(env(safe-area-inset-bottom) + 40px);color:var(--mute);font-size:.8rem;text-align:center;line-height:1.6}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translate(-50%,12px);background:#fff;color:var(--ink);border:1px solid var(--line);padding:12px 20px;border-radius:999px;font-size:.9rem;font-weight:650;opacity:0;transition:.25s;pointer-events:none;max-width:90vw;box-shadow:0 14px 34px -14px rgba(0,0,0,.35);z-index:60}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+.ctrlrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:2px 0 12px}
+.ctrlrow .lbl{flex:none;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-right:2px}
+.ctrlrow button,.catrow button{flex:none;white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:650;font-size:.9rem;cursor:pointer}
+.ctrlrow button:hover,.catrow button:hover{border-color:#cfccc3}
+.ctrlrow button.on,.catrow button.on{background:var(--acc);border-color:var(--acc);color:#111315}
+.ctrlrow .morewrap{position:relative}
+.ctrlrow .moremenu{position:absolute;top:calc(100% + 6px);left:0;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px -20px rgba(0,0,0,.3);padding:6px;z-index:20;min-width:160px}
+.ctrlrow .moremenu[hidden]{display:none}
+.ctrlrow .moremenu button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:12px;padding:10px 12px}
+.ctrlrow .moremenu button.on{background:var(--acc-soft)}
+.catrow{display:flex;gap:8px;overflow-x:auto;padding:0 0 14px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.catrow button small{font-weight:600;color:var(--mute);margin-left:6px}
+.catrow button.on small{color:#5a4a12}
+.locrow{display:flex;gap:8px;align-items:center}
+.locrow input{flex:1;min-width:0}
+.pillbtn.sm{padding:9px 14px;font-size:.85rem}
+.clist{list-style:none;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:8px}
+.clist li{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+.clist li:first-child{border-top:0}
+.clist .nm{flex:1;min-width:0}
+.clist .nm input{width:100%;border:1px solid transparent;background:transparent;padding:4px 0;font-weight:650}
+.clist .nm input:focus{border-color:var(--line);background:#fff;border-radius:8px;padding:4px 8px;outline:none}
+.clist .kw{display:block;font-size:.75rem;color:var(--mute);font-weight:400}
+.clist .arr{border:1px solid var(--line);background:#fff;border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:1rem}
+.edgef{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.edgef input{width:110px;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+
+
+@media(max-width:900px){
+  .bar-more{grid-template-columns:1fr 1fr}
+  .selects{grid-column:1/-1;justify-content:flex-start}
+  .tools{grid-column:auto}
+}
+@media(max-width:700px){
+  .wrap{width:min(var(--wrap),100% - 28px)}
+  .live #liveTxt{display:none}.live{padding:9px}
+  .hdr-in{gap:8px;padding-left:12px}
+  #refresh span{display:none}#refresh{padding:10px 12px}
+  .intro{flex-direction:column;align-items:flex-start;gap:20px}
+  .stats{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{min-width:0;padding:12px 14px;border-radius:16px}.stat b{font-size:1.45rem}.stat span{font-size:.72rem}
+  #filtToggle{display:inline-flex}
+  .bar-more{display:none;grid-template-columns:minmax(0,1fr)}
+  .bar.open .bar-more{display:grid}
+  .grp,.zipf{flex-direction:column;align-items:stretch;gap:7px}
+  .seg{display:flex}.seg button{flex:1;padding:9px 4px}
+  .zipf input{width:100%}
+  .selects{display:grid;grid-template-columns:1fr 1fr;gap:8px}.selects select{width:100%;min-width:0}
+  .selects #miles{grid-column:1/-1}
+  .tools{grid-column:auto;flex-direction:row;justify-content:stretch}.tools .tog{flex:1;justify-content:center}
+  .grid{grid-template-columns:1fr;gap:16px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.livebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:16px;background:#fff7e0;border:1px solid #f5d77a;font-size:.92rem}
+.livebar[hidden]{display:none}
+.livebar .lb-dot{width:10px;height:10px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 0 rgba(229,72,77,.6);animation:lbp 1.6s infinite}
+@keyframes lbp{0%{box-shadow:0 0 0 0 rgba(229,72,77,.55)}70%{box-shadow:0 0 0 9px rgba(229,72,77,0)}100%{box-shadow:0 0 0 0 rgba(229,72,77,0)}}
+.livebar b{font-weight:700}.livebar small{color:#6b6b6b}
+.card .justin{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e5484d;color:#fff;font-size:.72rem;font-weight:700;vertical-align:middle}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <div class="hdr-in">
+    <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#111315" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="2" fill="#111315" stroke="none"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg></span>Lot Radar</div>
+    <span class="live" id="live"><span class="dot" id="dot"></span><span id="liveTxt">Loading</span></span>
+    <span class="sp"></span>
+    <button class="pillbtn" id="refresh" title="Load the newest list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg><span>Refresh</span></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="intro">
+    <div>
+      <div class="eyebrow"><span class="dot"></span>IronPlanet · TruckPlanet · GovPlanet</div>
+      <h1>Unsold and no-bid lots</h1>
+      <p class="lead">Equipment and trucks that closed without a sale. Relisted lots are marked.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sCount">–</b><span>Lots shown</span></div>
+      <div class="stat hl"><b id="sRel">–</b><span>Relisted</span></div>
+      <div class="stat"><b id="sUpd">–</b><span>Last checked</span></div>
+    </div>
+  </section>
+
+  <section class="bar" id="bar">
+    <div class="bar-top">
+      <label class="field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search lots" aria-label="Search lots"></label>
+      <button class="pillbtn" id="filtToggle" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Filters</button>
+    </div>
+    <div class="bar-more">
+      <div class="grp"><label class="lbl">Result</label><div class="seg" id="status"><button data-v="all" class="on">All</button><button data-v="no_bids">No bids</button><button data-v="unsold">Unsold</button></div></div>
+      <div class="grp"><label class="lbl">Relist</label><div class="seg" id="relisted"><button data-v="all" class="on">All</button><button data-v="fresh">Fresh only</button><button data-v="relisted">Relisted</button></div></div>
+      <div class="selects">
+        <select id="days" aria-label="Closed"><option value="1">Closed today</option><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="">All dates</option></select>
+        <select id="bracket" aria-label="Price range"><option value="">Any price</option></select>
+        <select id="miles" aria-label="Max miles"><option value="">Any distance</option><option value="100">Within 100 mi</option><option value="250">Within 250 mi</option><option value="500">Within 500 mi</option><option value="1000">Within 1,000 mi</option><option value="1500">Within 1,500 mi</option></select>
+      </div>
+      <div class="zipf"><label class="lbl" for="zip">Your ZIP</label><div class="locrow"><input id="zip" inputmode="text" placeholder="ZIP or City, ST" autocomplete="postal-code"><button class="pillbtn sm" id="locBtn" type="button">Use my location</button></div></div>
+      <div class="grp tools">
+        <button class="tog" id="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>Watch list</button>
+        <button class="tog" id="hiddenTog">Show hidden</button>
+        <button class="tog" id="saveSearch" type="button">Alert me about this search</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="ctrlrow" id="ctrlrow">
+    <span class="lbl">View</span>
+    <button type="button" id="priceBtn" aria-pressed="false">Price</button>
+    <button type="button" id="closestBtn" aria-pressed="false">Closest to me</button>
+    <button type="button" id="newestBtn" aria-pressed="false">Newest</button>
+    <span class="morewrap" id="moreWrap" hidden><button type="button" id="moreSorts">More sorts</button><div class="moremenu" id="moreMenu" hidden></div></span>
+  </div>
+  <div class="catrow" id="catrow" role="tablist" aria-label="Categories"></div>
+  <div class="livebar" id="liveBar" hidden></div>
+  <div class="sumrow"><div id="sub">Loading…</div><div class="meta2" id="locLbl"></div></div>
+
+  <div class="grid" id="grid"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  <div class="empty" id="empty" hidden><b>No lots match these filters</b><span id="emptyHint">Try a wider date range or clear the search.</span></div>
+  <button class="pillbtn more" id="more" hidden>Show more lots</button>
+  <div class="foot" id="foot"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const CATS_DEFAULT=[{"id":"excavators","label":"Excavators"},{"id":"dozers","label":"Dozers"},{"id":"wheel-loaders","label":"Wheel loaders"},{"id":"skid-steers","label":"Skid steers"},{"id":"backhoes","label":"Backhoes"},{"id":"tractors","label":"Tractors"},{"id":"forklifts","label":"Forklifts"},{"id":"semi-trucks","label":"Semi trucks"},{"id":"dump-trucks","label":"Dump trucks"},{"id":"flatbed-trucks","label":"Flatbed trucks"},{"id":"pickup-trucks","label":"Pickup trucks"},{"id":"service-trucks","label":"Service trucks"},{"id":"specialty-trucks","label":"Specialty trucks"},{"id":"trailers","label":"Trailers"},{"id":"cranes","label":"Cranes"},{"id":"aerial-lifts","label":"Aerial lifts"},{"id":"compactors-pavers","label":"Compactors and pavers"},{"id":"graders","label":"Graders"},{"id":"generators","label":"Generators"},{"id":"compressors","label":"Compressors"},{"id":"welders","label":"Welders"},{"id":"attachments","label":"Attachments"},{"id":"shoring","label":"Shoring"},{"id":"mowers","label":"Mowers"},{"id":"utility-vehicles","label":"Utility vehicles"},{"id":"vehicles","label":"Vehicles"},{"id":"arrow-boards","label":"Arrow boards"},{"id":"site-equipment","label":"Site equipment"},{"id":"other","label":"Other"}];
+/* Category chips, price toggle, closest, brackets, last-checked helpers. CATS_DEFAULT is injected at build time. */
+const DEF_BRACKETS=[10000,50000,100000], DEF_SORTS={price:true,closest:true,biggest:false,newest:true};
+function moneyShort(n){return n>=1000?"$"+(n/1000).toLocaleString("en-US",{maximumFractionDigits:n%1000?1:0})+"k":"$"+n.toLocaleString()}
+function bracketOpts(edges){
+  const e=[...new Set((edges||DEF_BRACKETS).map(Number).filter(n=>n>0))].sort((a,b)=>a-b);
+  const out=[{v:"",l:"Any price"}];
+  e.forEach((x,i)=>{ const lo=i?e[i-1]:0; out.push({v:lo+"-"+x, l:(lo?moneyShort(lo)+"–"+moneyShort(x):"Under "+moneyShort(x))}); });
+  out.push({v:e[e.length-1]+"-", l:"Over "+moneyShort(e[e.length-1])});
+  return out;
+}
+function defaultCatState(){ return {order:CATS_DEFAULT.map(c=>c.id), off:[], labels:{}, custom:[]}; }
+function catState(){ const d=defaultCatState(), c=st.cats||{}; return {order:Array.isArray(c.order)&&c.order.length?c.order.slice():d.order, off:Array.isArray(c.off)?c.off.slice():[], labels:c.labels&&typeof c.labels==="object"?{...c.labels}:{}, custom:Array.isArray(c.custom)?c.custom.slice():[]}; }
+function catLabel(id){ const s=catState(); if(s.labels[id]) return s.labels[id]; const b=CATS_DEFAULT.find(c=>c.id===id); if(b) return b.label; const u=s.custom.find(c=>c.id===id); return (u&&u.label)||id; }
+function catMatch(l, id){
+  if(!id) return true;
+  const u=(st.cats&&(st.cats.custom||[]).find(c=>c.id===id));
+  if(u){ const hay=((l.title||"")+" "+(l.name||"")).toLowerCase(); return (u.keywords||[]).some(k=>k&&hay.includes(String(k).toLowerCase())); }
+  return l.category===id;
+}
+function enabledCats(){
+  const s=catState(), seen=new Set(), out=[];
+  for(const id of s.order.concat(s.custom.map(c=>c.id), CATS_DEFAULT.map(c=>c.id))){
+    if(seen.has(id)||s.off.includes(id)) continue; seen.add(id); out.push(id);
+  }
+  return out;
+}
+function renderBrackets(){
+  const sel=$("#bracket"); if(!sel) return;
+  const cur=st.bracket||"", opts=bracketOpts(st.brackets||DEF_BRACKETS);
+  sel.innerHTML=opts.map(o=>`<option value="${o.v}">${o.l}</option>`).join("");
+  if(!opts.some(o=>o.v===cur)) st.bracket="";
+  sel.value=st.bracket||"";
+}
+window.CATS_DEFAULT=typeof CATS_DEFAULT!=="undefined"?CATS_DEFAULT:window.CATS_DEFAULT;
+function renderCats(){
+  const row=$("#catrow"); if(!row) return;
+  const src=window._preCatLots||ALL;
+  const ids=enabledCats();
+  const count=id=>src.filter(l=>catMatch(l,id)).length;
+  row.innerHTML=`<button type="button" data-cat="" class="${st.cat?"":"on"}">All<small>${src.length}</small></button>`+ids.map(id=>`<button type="button" data-cat="${id}" class="${st.cat===id?"on":""}">${esc(catLabel(id))}<small>${count(id)}</small></button>`).join("");
+}
+function renderSorts(){
+  const on=Object.assign({},DEF_SORTS,st.sortsOn||{});
+  const pb=$("#priceBtn"), cb=$("#closestBtn"), nb=$("#newestBtn"), wrap=$("#moreWrap"), menu=$("#moreMenu");
+  if(nb){ nb.hidden=!on.newest; nb.classList.toggle("on", st.sort==="newest"); nb.setAttribute("aria-pressed", st.sort==="newest"); }
+  if(pb){ pb.hidden=!on.price; const desc=st.sort==="price_desc", asc=st.sort==="price_asc";
+    pb.classList.toggle("on", desc||asc); pb.setAttribute("aria-pressed", desc||asc);
+    pb.innerHTML=desc?"Price ↓":asc?"Price ↑":"Price"; }
+  if(cb){ cb.hidden=!on.closest; cb.classList.toggle("on", st.sort==="closest"); cb.setAttribute("aria-pressed", st.sort==="closest"); }
+  const extras=[];
+  if(on.biggest) extras.push(["biggest","Biggest"]);
+  if(wrap){ wrap.hidden=extras.length===0;
+    if(menu){ menu.innerHTML=extras.map(([v,l])=>`<button type="button" data-v="${v}" class="${st.sort===v?"on":""}">${l}</button>`).join(""); } }
+}
+window.pickSort=function(v){
+  st.sort=v; save(); syncUI(); load();
+  if(v==="closest"){ const home=!st.zip||st.zip==="49339"; if(!LS.get("locAsked",false)){ LS.set("locAsked",true); useMyLocation(); } }
+};
+function useMyLocation(){
+  if(!navigator.geolocation){ toast("This device can't share its location. Type your ZIP under Filters."); return; }
+  toast("Asking for your location…");
+  navigator.geolocation.getCurrentPosition(p=>{ st.zip="gps:"+p.coords.latitude.toFixed(1)+","+p.coords.longitude.toFixed(1); save(); syncUI(); load(); toast("Distances now measured from your location"); },
+    ()=>toast("Location is off for this app. Type your ZIP under Filters instead."), {timeout:12000,maximumAge:3600000});
+}
+window.useMyLocation=useMyLocation;
+function wireControls(){
+  const pb=$("#priceBtn"); if(pb) pb.onclick=()=>{ window.pickSort(st.sort==="price_desc"?"price_asc":"price_desc"); };
+  const cb=$("#closestBtn"); if(cb) cb.onclick=()=>{ window.pickSort("closest"); };
+  const nb=$("#newestBtn"); if(nb) nb.onclick=()=>{ window.pickSort("newest"); };
+  const more=$("#moreSorts"), menu=$("#moreMenu");
+  if(more&&menu){ more.onclick=e=>{ e.stopPropagation(); menu.hidden=!menu.hidden; };
+    menu.onclick=e=>{ const b=e.target.closest("button[data-v]"); if(!b) return; menu.hidden=true; window.pickSort(b.dataset.v); };
+    document.addEventListener("click",()=>{ if(menu) menu.hidden=true; }); }
+  const cats=$("#catrow"); if(cats) cats.onclick=e=>{ const b=e.target.closest("button[data-cat]"); if(!b) return; st.cat=b.dataset.cat; save(); load(); };
+  if($("#bracket")) $("#bracket").onchange=e=>{ st.bracket=e.target.value; save(); load(); };
+  if($("#locBtn")) $("#locBtn").onclick=useMyLocation;
+  if($("#saveSearch")) $("#saveSearch").onclick=()=>{ const s={q:st.q||"",miles:st.miles||"",bracket:st.bracket||"",cat:st.cat||""}; if(!s.q&&!s.miles&&!s.bracket&&!s.cat){ toast("Set a keyword, a category, a price range or a distance first, then save it."); return; } if(window.LR&&LR.addSearch) LR.addSearch(s); };
+}
+
+window.catMatch=catMatch; window.renderCats=renderCats; window.renderSorts=renderSorts; window.renderBrackets=renderBrackets; window.catState=catState; window.defaultCatState=defaultCatState; window.enabledCats=enabledCats; window.catLabel=catLabel; window.DEF_BRACKETS=DEF_BRACKETS; window.DEF_SORTS=DEF_SORTS; window.bracketOpts=bracketOpts; window.moneyShort=moneyShort;
+
+/* Forgiving search: categories, synonyms, plurals, hyphen/space variants, any word order, light typos. */
+const SYN=[
+ {cats:["dump-trucks"], t:["dump truck","dumptruck","dump","tipper","tipper truck","end dump","end dump truck","tri axle dump","triaxle dump","tri axle","triaxle","tandem dump","haul truck","rock truck","articulated dump","articulated truck"], a:["dump truck","dump body","tipper","haul truck","rock truck","articulated truck","transfer dump","super dump","end dump truck"]},
+ {cats:["skid-steers"], t:["skid steer","skidsteer","skid","ssl","compact track loader","ctl","track loader","multi terrain loader","mtl","track steer"], a:["skid steer","skidsteer","compact track loader","track loader","multi terrain loader"]},
+ {cats:["excavators"], mini:true, t:["mini excavator","mini ex","mini exc","compact excavator","mini digger","mini hoe"], a:["mini excavator","mini ex","compact excavator"]},
+ {cats:["excavators"], t:["excavator","trackhoe","track hoe","hoe","digger","excavater","escavator"], a:["excavator","trackhoe","track hoe"]},
+ {cats:["wheel-loaders"], t:["loader","wheel loader","front end loader","frontend loader","payloader","pay loader","wheeled loader","rubber tire loader"], a:["wheel loader","front end loader","articulated loader"]},
+ {cats:["semi-trucks"], t:["semi","semi truck","semi tractor","tractor truck","truck tractor","road tractor","highway tractor","day cab","daycab","sleeper","sleeper truck","sleeper cab","18 wheeler","big rig","over the road"], a:["truck tractor","day cab","sleeper","semi","road tractor"]},
+ {cats:["flatbed-trucks"], t:["flatbed","flat bed","flatbed truck","flat deck","flatdeck","stake bed","stakebed","stake truck","stake body","platform truck","rollback","roll back"], a:["flatbed","flat bed","flat deck","stake bed","platform","rollback","roll back"]},
+ {cats:["pickup-trucks"], t:["pickup","pick up","pickup truck","pick up truck","half ton","threequarter ton","1 ton","one ton","light truck","light duty truck"], a:["pickup","pick up"]},
+ {cats:["forklifts"], t:["forklift","fork lift","fork truck","telehandler","tele handler","telescopic forklift","lift truck","reach forklift","rough terrain forklift","zoom boom","lull","skytrak","sky trak","reach truck"], a:["forklift","fork lift","telehandler","lift truck","reach truck"]},
+ {cats:["trailers"], t:["trailer","lowboy","low boy","tag trailer","tagalong","tag along","gooseneck","goose neck","equipment trailer","drop deck","step deck"], a:["trailer","lowboy","gooseneck","dolly"]},
+ {cats:["generators"], t:["generator","genset","gen set","gen","light tower","light plant"], a:["generator","genset","gen set"]},
+ {cats:["compressors"], t:["compressor","air compressor","air comp","aircompressor"], a:["compressor"]},
+ {cats:["backhoes"], t:["backhoe","back hoe","loader backhoe","backhoe loader","tlb","tractor loader backhoe"], a:["backhoe"]},
+ {cats:["dozers"], t:["dozer","bulldozer","bull dozer","crawler","crawler dozer","crawler tractor","track dozer"], a:["dozer","crawler"]},
+ {cats:["cranes"], t:["crane","boom truck","picker","knuckle boom","digger derrick"], a:["crane","boom truck","knuckle boom","digger derrick"]},
+ {cats:[], t:["bucket truck","cherry picker","aerial truck","lineman truck","utility bucket truck"], a:["bucket truck","aerial device","cherry picker"]},
+ {cats:[], t:["water truck","water tanker","water wagon","water tank truck"], a:["water truck","water tank","water wagon"]},
+ {cats:["service-trucks"], t:["service truck","mechanic truck","mechanics truck","utility truck","lube truck","service body"], a:["service truck","service body","mechanic","utility truck","lube truck"]},
+ {cats:["aerial-lifts"], t:["boom lift","man lift","manlift","scissor lift","scissor","aerial lift","aerial","lift"], a:["boom lift","man lift","manlift","scissor lift","aerial"]},
+ {cats:["graders"], t:["grader","motor grader","road grader","maintainer","scraper"], a:["grader","scraper"]},
+ {cats:["compactors-pavers"], t:["roller","compactor","packer","paver","asphalt","drum roller","smooth drum","padfoot","sheepsfoot"], a:["roller","compactor","paver","asphalt"]},
+ {cats:["welders"], t:["welder","welding machine","welding"], a:["welder","weld"]},
+ {cats:["utility-vehicles"], t:["utv","side by side","sxs","gator","mule","rtv"], a:["utility vehicle","utv","gator","mule"]},
+ {cats:["attachments"], t:["attachment","attachments"], a:["attachment"]},
+ {cats:["shoring"], t:["trench box","trench shield","shoring","shore box","manhole box"], a:["trench","shoring","shore box"]},
+ {cats:["mowers"], t:["mower","lawn mower","zero turn","zeroturn"], a:["mower","zero turn"]},
+];
+const _sg=w=>{ if(w.length<=3||/\d/.test(w)) return w; if(/ies$/.test(w)) return w.slice(0,-3)+"y"; if(/(sses|xes|ches|shes|zes)$/.test(w)) return w.slice(0,-2); if(/ss$/.test(w)||/us$/.test(w)) return w; if(/s$/.test(w)) return w.slice(0,-1); return w; };
+function srNorm(s){
+  s=String(s||"").toLowerCase().replace(/\b1\/2\b|\bhalf[\s-]ton\b/g," half ").replace(/\b3\/4\b/g," threequarter ").replace(/&/g," and ")
+    .replace(/(\d)\s*-\s*ton/g,"$1 ton").replace(/[\/\-_.,()+#:;'"!?]/g," ").replace(/\s+/g," ").trim();
+  return s?s.split(" ").map(_sg):[];
+}
+function _dist(a,b,max){ // optimal string alignment distance with early exit
+  if(Math.abs(a.length-b.length)>max) return max+1;
+  const d=[]; for(let i=0;i<=a.length;i++){ d[i]=[i]; } for(let j=0;j<=b.length;j++) d[0][j]=j;
+  for(let i=1;i<=a.length;i++){ let rowMin=1e9; for(let j=1;j<=b.length;j++){ const c=a[i-1]===b[j-1]?0:1;
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+    rowMin=Math.min(rowMin,d[i][j]); } if(rowMin>max) return max+1; }
+  return d[a.length][b.length];
+}
+const _tol=w=>w.length>=8?2:w.length>=5?1:0;
+let _SYNIDX=null;
+function _synIdx(){
+  if(_SYNIDX) return _SYNIDX;
+  const groups=SYN.map(g=>({...g, ta:g.t.map(x=>srNorm(x).join(" ")), aa:g.a.map(x=>srNorm(x).join(" "))}));
+  // every category label and custom category is also a search term for itself
+  const cats=(window.CATS_DEFAULT||[]).map(c=>({cats:[c.id], ta:[srNorm(c.label).join(" "), srNorm(c.id).join(" ")], aa:[]}));
+  const map=new Map();
+  for(const g of groups.concat(cats)) for(const t of g.ta){ if(!t) continue; if(!map.has(t)) map.set(t,[]); map.get(t).push(g); map.set(t.replace(/ /g,""),map.get(t)); }
+  _SYNIDX={map, single:[...map.keys()].filter(k=>!k.includes(" ")&&k.length>=5)};
+  return _SYNIDX;
+}
+function _hay(l){
+  if(l._hy) return l._hy;
+  const lab=(window.catLabel?catLabel(l.category):"")||"";
+  const toks=srNorm([l.name,l.title,l.location,l.site,l.usage,lab,String(l.category||"").replace(/-/g," "),l.item].join(" "));
+  const str=" "+toks.join(" ")+" ";
+  return l._hy={toks, set:new Set(toks), str, comp:toks.join("")};
+}
+function _customHit(l, words){
+  const cs=(st.cats&&st.cats.custom)||[];
+  for(const c of cs){ const nm=srNorm(c.label).join(" "); if(nm&&nm===words){ return catMatch(l,c.id); } }
+  return null;
+}
+function srParse(q){
+  const w=srNorm(q), idx=_synIdx(), parts=[];
+  for(let i=0;i<w.length;){
+    let hit=null, n=0;
+    for(let k=Math.min(4,w.length-i);k>=1;k--){ const ph=w.slice(i,i+k).join(" "); const gs=idx.map.get(ph)||(k>1?idx.map.get(w.slice(i,i+k).join("")):null); if(gs){ hit={ph,gs,fuzzy:false}; n=k; break; } }
+    if(!hit&&w[i].length>=5){ // typo in a single trigger word ("excavater", "forklfit")
+      let best=null, bd=9; for(const k of idx.single){ const d=_dist(w[i],k,_tol(w[i])); if(d<=_tol(w[i])&&d<bd){ bd=d; best=k; } }
+      if(best){ hit={ph:best,gs:idx.map.get(best),fuzzy:true}; n=1; }
+    }
+    if(hit){ parts.push({type:"syn",...hit}); i+=n; } else { parts.push({type:"word",w:w[i]}); i++; }
+  }
+  return {parts, words:w.join(" ")};
+}
+// returns 0 = no match; higher = better (3 category / exact synonym, 2 exact words, 1 typo-tolerant)
+function srScore(l, P){
+  if(!P.parts.length) return 1;
+  const h=_hay(l); let score=4, any=false;
+  const ch=_customHit(l,P.words); if(ch===true) return 4;
+  for(const p of P.parts){
+    if(p.type==="syn"){
+      let ok=0;
+      for(const g of p.gs){
+        if(g.cats.includes(l.category)&&(!g.mini||/ (?:mini|compact) /.test(h.str))) { ok=Math.max(ok,3); }
+        if(!p.fuzzy&&h.str.includes(" "+p.ph+" ")) ok=Math.max(ok, !g.cats.length||g.cats.includes(l.category)?4:3);
+        else if(g.aa.some(a=>a&&h.str.includes(" "+a+" "))) ok=Math.max(ok, g.cats.length&&!g.cats.includes(l.category)?2:3);
+        else if(g.aa.some(a=>a&&!a.includes(" ")&&h.comp.includes(a))) ok=Math.max(ok,2);
+      }
+      if(!ok) return 0;
+      if(p.fuzzy) ok=Math.min(ok,1);
+      score=Math.min(score,ok); any=true;
+    } else {
+      const w=p.w;
+      if(h.set.has(w)){ score=Math.min(score,2); continue; }
+      if(/\d/.test(w)&&/[a-z]/.test(w)&&h.comp.includes(w)){ score=Math.min(score,2); continue; }
+      if(/\d/.test(w)){ if(h.toks.some(t=>t.startsWith(w)&&/^[a-z]*$/.test(t.slice(w.length)))){ score=Math.min(score,2); continue; } return 0; }
+      if(w.length>=3&&h.toks.some(t=>t.startsWith(w))){ score=Math.min(score,2); continue; }
+      if(w.length>=4&&h.comp.includes(w)){ score=Math.min(score,2); continue; }
+      const tol=_tol(w); if(tol&&!(P.vocab&&P.vocab.has(w))&&h.toks.some(t=>_dist(w,t,tol)<=tol)){ score=Math.min(score,1); continue; }
+      return 0;
+    }
+  }
+  return score;
+}
+function searchLots(list, q){
+  q=(q||"").trim(); if(!q) return list;
+  const P=srParse(q), out=[];
+  P.vocab=new Set(); for(const l of list) for(const t of _hay(l).toks) P.vocab.add(t);
+  for(const l of list){ const s=srScore(l,P); if(s>0){ l._sr=s; out.push(l); } }
+  return out;
+}
+window.searchLots=searchLots; window.srParse=srParse; window.srScore=srScore; window.srNorm=srNorm;
+
+
+const $ = s => document.querySelector(s);
+const LS = { get:(k,d)=>{try{const v=localStorage.getItem("ipu_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set:(k,v)=>{try{localStorage.setItem("ipu_"+k,JSON.stringify(v))}catch(e){}} };
+const st = Object.assign({q:"",status:"all",relisted:"all",sort:"price_desc",miles:"",days:"7",savedOnly:false,showHidden:false,zip:"49339",cat:"",bracket:"",brackets:[10000,50000,100000],sortsOn:{price:true,closest:true,biggest:false,newest:true},sortsV:2,cats:null}, LS.get("filters",{}));
+if(!Array.isArray(st.brackets)||!st.brackets.length) st.brackets=[10000,50000,100000];
+if(!st.sortsOn||typeof st.sortsOn!=="object") st.sortsOn={price:true,closest:true,biggest:false,newest:true};
+if(st.sortsV!==2){ st.sortsOn.newest=true; st.sortsV=2; }
+if((st.sort==="biggest"||st.sort==="newest")&&!st.sortsOn[st.sort]) st.sort="price_desc";
+let saved = new Set(LS.get("saved",[])), hidden = new Set(LS.get("hidden",[]));
+let lots = [], shown = 60, origin = null;
+const fmtET = ms => ms ? new Date(ms).toLocaleString("en-US",{timeZone:"America/Detroit",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" ET" : "";
+const money = p => { if(!p) return ""; const n=parseFloat(String(p).replace(/[^\d.]/g,"")); return isNaN(n)?p:"$"+n.toLocaleString("en-US",{maximumFractionDigits:0}); };
+const dateOnly = d => d ? new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}) : "";
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2600)}
+function save(){LS.set("filters",st)}
+
+function syncUI(){
+  $("#q").value=st.q; $("#miles").value=st.miles; $("#days").value=st.days; $("#zip").value=(st.zip==="49339"||String(st.zip).startsWith("gps:"))?"":st.zip;
+  if($("#zip")) $("#zip").placeholder=String(st.zip).startsWith("gps:")?"Using your location":"ZIP or City, ST";
+  for(const id of ["status","relisted"]) document.querySelectorAll(`#${id} button`).forEach(b=>b.classList.toggle("on",b.dataset.v===st[id]));
+  $("#saved").classList.toggle("on",st.savedOnly); $("#hiddenTog").classList.toggle("on",st.showHidden);
+  if(window.renderBrackets) renderBrackets(); if(window.renderSorts) renderSorts();
+}
+
+const HOME={lat:43.3192,lon:-85.5009,label:"Pierson, MI 49339"};
+let ALL=[], meta=null, vpt={...HOME};
+const hav=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,x)))};
+const etDay=off=>{const d=new Date(Date.now()-off*864e5);return d.toLocaleDateString("en-CA",{timeZone:"America/Detroit"})};
+const SORTS={
+ biggest:(a,b)=>a.s_group-b.s_group||a.s_size-b.s_size||a.s_price-b.s_price||(a.item<b.item?-1:1),
+ newest:(a,b)=>(b.close_ms||0)-(a.close_ms||0)||a.s_group-b.s_group||a.s_size-b.s_size||a.s_price-b.s_price,
+ closest:(a,b)=>((a.miles==null)-(b.miles==null))||(a.miles-b.miles)||a.s_group-b.s_group||a.s_size-b.s_size||a.s_price-b.s_price,
+ price_desc:(a,b)=>(b.price_n||0)-(a.price_n||0)||a.s_group-b.s_group||a.s_size-b.s_size,
+ price_asc:(a,b)=>(a.price_n||0)-(b.price_n||0)||a.s_group-b.s_group||a.s_size-b.s_size};
+async function geo(v){
+  v=(v||"").trim(); if(!v||v==="49339") return HOME; const gm=v.match(/^gps:(-?[\d.]+),(-?[\d.]+)$/); if(gm) return {lat:+gm[1],lon:+gm[2],label:"your location"};
+  const m=v.match(/^(\d{5})(?:-\d{4})?$/); let url;
+  if(m) url="https://api.zippopotam.us/us/"+m[1];
+  else { const mm=v.match(/^\s*([A-Za-z .'-]+?)\s*,?\s+([A-Za-z]{2})\s*$/); if(!mm) return null; url="https://api.zippopotam.us/us/"+mm[2].toLowerCase()+"/"+encodeURIComponent(mm[1].trim().toLowerCase()); }
+  const key="geo_"+v.toLowerCase(), c=LS.get(key,null); if(c) return c;
+  const r=await fetch(url); if(!r.ok) return null; const d=await r.json(), p=d.places[0];
+  const g={lat:+p.latitude,lon:+p.longitude,label:p["place name"]+", "+(p["state abbreviation"]||d["state abbreviation"])+(m?" "+m[1]:"")};
+  LS.set(key,g); return g;
+}
+async function fetchData(){
+  const r=await fetch("./lots.json?t="+Math.floor(Date.now()/60000),{cache:"no-store"}); if(!r.ok) throw 0;
+  const d=await r.json(); d.checked=d.checked||d.generated; ALL=(d.lots||[]).filter(l=>!l.sold&&l.status!=="sold"); meta=d; return d;
+}
+function applyQuery(){
+  const since=st.days?etDay(parseInt(st.days)-1):null, maxm=st.miles?parseFloat(st.miles):null;
+  let out=ALL.filter(l=>{
+    if(st.bracket){ const p=l.price_n, parts=String(st.bracket).split("-"), lo=parts[0]===""?null:parseFloat(parts[0]), hi=parts[1]===""?null:parseFloat(parts[1]); if(p==null) return false; if(lo!=null&&p<lo) return false; if(hi!=null&&p>=hi) return false; }
+    if(st.status!=="all"&&l.status!==st.status) return false;
+    if(st.relisted==="fresh"&&l.is_relisted) return false;
+    if(st.relisted==="relisted"&&!l.is_relisted) return false;
+    if(since&&!(l.close_date&&l.close_date>=since)) return false;
+    return true;
+  });
+  if(st.q){ out=searchLots(out,st.q); window._qWider=out.length?0:searchLots(ALL,st.q).length; } else window._qWider=0;
+  window._preCatLots=out.map(l=>l);
+  out=out.filter(l=>!st.cat||(window.catMatch?catMatch(l,st.cat):l.category===st.cat));
+  out=out.map(l=>{const m=(l.lat!=null)?Math.round(hav(vpt.lat,vpt.lon,l.lat,l.lon)):null; return {...l,miles:m,miles_exact:!!l.geo_exact,photo:l.photo_url};});
+  if(maxm!=null) out=out.filter(l=>l.miles!=null&&l.miles<=maxm);
+  const srt=SORTS[st.sort]||SORTS.biggest; out.sort(st.q?((a,b)=>(b._sr||0)-(a._sr||0)||srt(a,b)):srt);
+  return out;
+}
+async function load(refetch){
+  try{
+    if(refetch||!meta){ await fetchData(); if(window._lastLive) window.applyLive(window._lastLive,true); }
+    const g=await geo(st.zip); if(g) vpt=g; else if(st.zip&&st.zip!=="49339") toast("Couldn't look up that ZIP, using Pierson.");
+    lots=applyQuery(); origin=vpt; shown=60; render();
+    $("#locLbl").textContent="Distances from "+vpt.label; status();
+  }catch(e){ $("#sub").textContent="Can't load the lot list right now. Try again in a minute."; }
+}
+function visible(){ return lots.filter(l => (st.showHidden || !hidden.has(l.item)) && (!st.savedOnly || saved.has(l.item))); }
+
+const I={
+ pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+ cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>',
+ gauge:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-5"/></svg>',
+ relist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg>',
+ star:'<svg viewBox="0 0 24 24" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+ out:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>',
+ img:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/></svg>'};
+const shortDate = ms => ms ? new Date(ms).toLocaleDateString("en-US",{timeZone:"America/Detroit",weekday:"short",month:"short",day:"numeric"}) : "";
+function noPhoto(img){const p=img.parentNode; img.remove(); p.insertAdjacentHTML('beforeend','<div class="none">'+I.img+'No photo</div>')}
+function card(l){
+  const sb = l.status==="no_bids" ? '<span class="b nb">No bids</span>' : '<span class="b un">Unsold</span>';
+  const rlb = l.is_relisted ? `<span class="b rlb">${I.relist}Relisted</span>` : "";
+  const relistAmt=(()=>{ const rp=l.relist_price; if(!rp) return "Relisted price not listed";
+    const n=p=>{const x=parseFloat(String(p||"").replace(/[^\d.]/g,"")); return isNaN(x)?null:x};
+    return "Relisted at "+money(rp)+(n(rp)!=null&&n(l.price)!=null&&n(rp)===n(l.price)?" — same price":""); })();
+  const rl = l.is_relisted ? `<div class="rlbox">${I.relist}<div><b>Sells again${l.relist_auction_date?" "+esc(dateOnly(l.relist_auction_date)):""}</b><small class="rp">${esc(relistAmt)}</small><small>${esc(l.relist_auction_name||"")}${l.relist_close_ms?" · closes "+esc(fmtET(l.relist_close_ms)):""}</small></div></div>` : "";
+  const mi = l.miles!=null ? `<span class="mi">${l.miles.toLocaleString()}${l.miles_exact?"":"±"} mi away</span>` : "";
+  const priceLbl = l.status==="no_bids" ? "Opening price, no bids" : (l.bids ? "High bid, didn't sell" : "Didn't sell");
+  const sv = saved.has(l.item);
+  return `<article class="card${l.is_relisted?" rl":""}" data-item="${l.item}">
+    <div class="ph"><a href="${esc(l.url)}" target="_blank" rel="noopener" style="position:absolute;inset:0;display:block" aria-label="Open ${esc(l.name||l.title)} on IronPlanet"><img loading="lazy" referrerpolicy="no-referrer" src="${l.photo}" alt="${esc(l.name||l.title)}" onerror="noPhoto(this)"></a><div class="badges">${sb}${rlb}</div><button class="star${sv?" on":""}" data-act="save" aria-label="${sv?"Remove from saved":"Save"}">${I.star}</button></div>
+    <div class="body">
+      <h3 class="title">${esc(l.name||l.title)}</h3>
+      <div class="pr"><span class="price">${esc(money(l.price))}</span><span class="plbl">${priceLbl}</span></div>
+      <div class="facts"><div>${I.pin}<span>${esc(l.location||"")} ${mi}</span></div><div>${I.cal}<span>Closed ${esc(shortDate(l.close_ms))}</span></div>${l.usage?`<div>${I.gauge}<span>${esc(l.usage)}</span></div>`:""}</div>
+      <div class="tags"><span class="tag">${esc(l.site||"IronPlanet")}</span><span class="tag">#${esc(l.item)}</span></div>
+      ${rl}
+      <div class="row"><a href="${esc(l.url)}" target="_blank" rel="noopener">View on IronPlanet ${I.out}</a><button data-act="hide">${hidden.has(l.item)?"Unhide":"Hide"}</button></div>
+    </div></article>`;
+}
+
+function render(){
+  const v = visible();
+  $("#grid").innerHTML = v.slice(0,shown).map(card).join("");
+  $("#empty").hidden = v.length>0; $("#more").hidden = v.length<=shown;
+  const rel = v.filter(l=>l.is_relisted).length;
+  $("#sCount").textContent = v.length.toLocaleString(); $("#sRel").textContent = rel.toLocaleString();
+  $("#sub").innerHTML = `Showing <b>${Math.min(shown,v.length).toLocaleString()}</b> of <b>${v.length.toLocaleString()}</b> lots` + (window._stat ? " · "+window._stat : "");
+  if(window.renderCats) renderCats();
+  const eh=$("#emptyHint"); if(eh) eh.textContent = (st.q&&!v.length&&window._qWider) ? `${window._qWider} lot${window._qWider===1?"":"s"} match \"${st.q}\" outside these filters. Try Closed: All dates, or tap All in the categories.` : "Try a wider date range or clear the search.";
+}
+
+const ago0=t=>{const m=Math.round((Date.now()/1000-t)/60);return m<1?"now":m<60?m+" min":Math.round(m/60)+" hr"};
+function status(){
+  if(!meta) return; const age=Date.now()/1000-(meta.checked||meta.generated), fresh=age<3*3600;
+  $("#dot").classList.toggle("on",fresh);
+  const n=(meta.status&&meta.status.active_auctions)||0;
+  $("#sUpd").textContent=ago0(meta.checked||meta.generated); $("#liveTxt").textContent=fresh?(meta.status&&meta.status.watching?`Live · ${n} auction${n===1?"":"s"}`:"Live"):"Not updated lately";
+  const ago=t=>{if(!t) return "never";const m=Math.round((Date.now()/1000-t)/60);return m<1?"just now":m<60?m+" min ago":Math.round(m/60)+" hr ago"};
+  window._stat=(meta.generated&&meta.checked&&meta.checked-meta.generated>90?`list changed ${ago(meta.generated)} · `:``)+`relists checked ${ago(meta.status&&meta.status.last_relist_check)}`;
+  render();
+}
+
+document.addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  const c = b.closest(".card");
+  if(c && b.dataset.act){
+    const id=c.dataset.item;
+    if(b.dataset.act==="save"){ saved.has(id)?saved.delete(id):saved.add(id); LS.set("saved",[...saved]); toast(saved.has(id)?"Saved on this device":"Removed from saved"); }
+    else { hidden.has(id)?hidden.delete(id):hidden.add(id); LS.set("hidden",[...hidden]); toast(hidden.has(id)?"Hidden on this device":"Unhidden"); }
+    render(); return;
+  }
+  const pg = b.parentNode;
+  if(pg.id==="status"||pg.id==="relisted"){ st[pg.id]=b.dataset.v; save(); syncUI(); load(); }
+});
+$("#saved").onclick=()=>{st.savedOnly=!st.savedOnly;save();syncUI();render()};
+$("#hiddenTog").onclick=()=>{st.showHidden=!st.showHidden;save();syncUI();render()};
+$("#more").onclick=()=>{shown+=60;render()};
+let qt; $("#q").oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=e.target.value.trim();save();load()},300)};
+for(const id of ["miles","days"]) $("#"+id).onchange=e=>{st[id]=e.target.value;save();load()};
+$("#zip").onchange=async e=>{
+  const v=e.target.value.trim();
+  if(!v){ st.zip="49339"; save(); syncUI(); load(); return; }
+  let g=null; try{ g=await geo(v) }catch(x){}
+  if(!g){ toast("Couldn't find that ZIP. Try a 5-digit US ZIP."); return; }
+  st.zip=v; save(); syncUI(); toast("Distances now from "+g.label); load();
+};
+$("#refresh").onclick=async()=>{
+  const b=$("#refresh"); b.disabled=true; b.querySelector("span").textContent="Loading…";
+  await load(true); toast("Showing the latest list."); b.disabled=false; b.querySelector("span").textContent="Refresh";
+};
+syncUI(); load(true);
+setInterval(status, 60000); setInterval(()=>{ if(!document.hidden) load(true); }, 300000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(true); });
+if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js");
+
+// ---- live auction: small Firestore doc lots/live pushed ~every minute while an auction runs (private app only) ----
+window._liveRecent=new Set();
+window.applyLive=function(L,quiet){
+  window._lastLive=L; const bar=$("#liveBar"); if(!bar) return;
+  if(!L||!L.active||!(L.auctions||[]).length){ bar.hidden=true; window._liveRecent=new Set(); return; }
+  const sold=new Set(L.sold||[]); let changed=false;
+  if(ALL&&ALL.length){
+    const n0=ALL.length; ALL=ALL.filter(l=>!sold.has(l.item)); if(ALL.length!==n0) changed=true;
+    const have=new Map(ALL.map((l,i)=>[l.item,i]));
+    for(const l of (L.recent||[])){ if(sold.has(l.item)||l.sold) continue; if(have.has(l.item)) ALL[have.get(l.item)]=Object.assign({},ALL[have.get(l.item)],l); else { ALL.unshift(l); changed=true; } }
+  }
+  window._liveRecent=new Set((L.recent||[]).filter(l=>l.close_ms&&Date.now()-l.close_ms<30*60*1000).map(l=>l.item));
+  const nowS=Date.now()/1000, t=L.checked?new Date(L.checked*1000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):"";
+  bar.innerHTML=(L.auctions||[]).map(a=>{
+    const nx=a.next_close_ms?new Date(a.next_close_ms).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):"";
+    return `<span class="lb-dot"></span><span><b>Live now: ${esc(a.site||"")} ${esc(a.name||"")}</b> · ${a.closed} of ${a.lots} closed · <b>${a.unsold}</b> unsold so far${nx?` · next close ${esc(nx)}`:""}</span>`;
+  }).join("<br>")+(t?` <small>updated ${esc(t)}</small>`:"");
+  bar.hidden=false;
+  if(!quiet){ try{ lots=applyQuery(); render(); }catch(e){} }
+};
+
+$("#filtToggle").onclick=()=>{const o=$("#bar").classList.toggle("open");$("#filtToggle").setAttribute("aria-expanded",o)};
+wireControls();
+
+</script>
+</body>
+</html>
