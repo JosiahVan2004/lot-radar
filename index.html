@@ -256,6 +256,87 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
 </main>
 <div class="toast" id="toast"></div>
 <script>
+const CATS_DEFAULT=[{"id":"excavators","label":"Excavators"},{"id":"dozers","label":"Dozers"},{"id":"wheel-loaders","label":"Wheel loaders"},{"id":"skid-steers","label":"Skid steers"},{"id":"backhoes","label":"Backhoes"},{"id":"tractors","label":"Tractors"},{"id":"forklifts","label":"Forklifts"},{"id":"semi-trucks","label":"Semi trucks"},{"id":"dump-trucks","label":"Dump trucks"},{"id":"flatbed-trucks","label":"Flatbed trucks"},{"id":"pickup-trucks","label":"Pickup trucks"},{"id":"service-trucks","label":"Service trucks"},{"id":"specialty-trucks","label":"Specialty trucks"},{"id":"trailers","label":"Trailers"},{"id":"cranes","label":"Cranes"},{"id":"aerial-lifts","label":"Aerial lifts"},{"id":"compactors-pavers","label":"Compactors and pavers"},{"id":"graders","label":"Graders"},{"id":"generators","label":"Generators"},{"id":"compressors","label":"Compressors"},{"id":"welders","label":"Welders"},{"id":"attachments","label":"Attachments"},{"id":"shoring","label":"Shoring"},{"id":"mowers","label":"Mowers"},{"id":"utility-vehicles","label":"Utility vehicles"},{"id":"vehicles","label":"Vehicles"},{"id":"arrow-boards","label":"Arrow boards"},{"id":"site-equipment","label":"Site equipment"},{"id":"other","label":"Other"}];
+/* Category chips, price toggle, closest, brackets, last-checked helpers. CATS_DEFAULT is injected at build time. */
+const DEF_BRACKETS=[10000,50000,100000], DEF_SORTS={price:true,closest:true,biggest:false,newest:false};
+function moneyShort(n){return n>=1000?"$"+(n/1000).toLocaleString("en-US",{maximumFractionDigits:n%1000?1:0})+"k":"$"+n.toLocaleString()}
+function bracketOpts(edges){
+  const e=[...new Set((edges||DEF_BRACKETS).map(Number).filter(n=>n>0))].sort((a,b)=>a-b);
+  const out=[{v:"",l:"Any price"}];
+  e.forEach((x,i)=>{ const lo=i?e[i-1]:0; out.push({v:lo+"-"+x, l:(lo?moneyShort(lo)+"–"+moneyShort(x):"Under "+moneyShort(x))}); });
+  out.push({v:e[e.length-1]+"-", l:"Over "+moneyShort(e[e.length-1])});
+  return out;
+}
+function defaultCatState(){ return {order:CATS_DEFAULT.map(c=>c.id), off:[], labels:{}, custom:[]}; }
+function catState(){ const d=defaultCatState(), c=st.cats||{}; return {order:Array.isArray(c.order)&&c.order.length?c.order.slice():d.order, off:Array.isArray(c.off)?c.off.slice():[], labels:c.labels&&typeof c.labels==="object"?{...c.labels}:{}, custom:Array.isArray(c.custom)?c.custom.slice():[]}; }
+function catLabel(id){ const s=catState(); if(s.labels[id]) return s.labels[id]; const b=CATS_DEFAULT.find(c=>c.id===id); if(b) return b.label; const u=s.custom.find(c=>c.id===id); return (u&&u.label)||id; }
+function catMatch(l, id){
+  if(!id) return true;
+  const u=(st.cats&&(st.cats.custom||[]).find(c=>c.id===id));
+  if(u){ const hay=((l.title||"")+" "+(l.name||"")).toLowerCase(); return (u.keywords||[]).some(k=>k&&hay.includes(String(k).toLowerCase())); }
+  return l.category===id;
+}
+function enabledCats(){
+  const s=catState(), seen=new Set(), out=[];
+  for(const id of s.order.concat(s.custom.map(c=>c.id), CATS_DEFAULT.map(c=>c.id))){
+    if(seen.has(id)||s.off.includes(id)) continue; seen.add(id); out.push(id);
+  }
+  return out;
+}
+function renderBrackets(){
+  const sel=$("#bracket"); if(!sel) return;
+  const cur=st.bracket||"", opts=bracketOpts(st.brackets||DEF_BRACKETS);
+  sel.innerHTML=opts.map(o=>`<option value="${o.v}">${o.l}</option>`).join("");
+  if(!opts.some(o=>o.v===cur)) st.bracket="";
+  sel.value=st.bracket||"";
+}
+window.CATS_DEFAULT=typeof CATS_DEFAULT!=="undefined"?CATS_DEFAULT:window.CATS_DEFAULT;
+function renderCats(){
+  const row=$("#catrow"); if(!row) return;
+  const src=window._preCatLots||ALL;
+  const ids=enabledCats();
+  const count=id=>src.filter(l=>catMatch(l,id)).length;
+  row.innerHTML=`<button type="button" data-cat="" class="${st.cat?"":"on"}">All<small>${src.length}</small></button>`+ids.map(id=>`<button type="button" data-cat="${id}" class="${st.cat===id?"on":""}">${esc(catLabel(id))}<small>${count(id)}</small></button>`).join("");
+}
+function renderSorts(){
+  const on=Object.assign({},DEF_SORTS,st.sortsOn||{});
+  const pb=$("#priceBtn"), cb=$("#closestBtn"), wrap=$("#moreWrap"), menu=$("#moreMenu");
+  if(pb){ pb.hidden=!on.price; const desc=st.sort==="price_desc", asc=st.sort==="price_asc";
+    pb.classList.toggle("on", desc||asc); pb.setAttribute("aria-pressed", desc||asc);
+    pb.innerHTML=desc?"Price ↓":asc?"Price ↑":"Price"; }
+  if(cb){ cb.hidden=!on.closest; cb.classList.toggle("on", st.sort==="closest"); cb.setAttribute("aria-pressed", st.sort==="closest"); }
+  const extras=[];
+  if(on.biggest) extras.push(["biggest","Biggest"]);
+  if(on.newest) extras.push(["newest","Newest"]);
+  if(wrap){ wrap.hidden=extras.length===0;
+    if(menu){ menu.innerHTML=extras.map(([v,l])=>`<button type="button" data-v="${v}" class="${st.sort===v?"on":""}">${l}</button>`).join(""); } }
+}
+window.pickSort=function(v){
+  st.sort=v; save(); syncUI(); load();
+  if(v==="closest"){ const home=!st.zip||st.zip==="49339"; if(!LS.get("locAsked",false)){ LS.set("locAsked",true); useMyLocation(); } }
+};
+function useMyLocation(){
+  if(!navigator.geolocation){ toast("This device can't share its location. Type your ZIP under Filters."); return; }
+  toast("Asking for your location…");
+  navigator.geolocation.getCurrentPosition(p=>{ st.zip="gps:"+p.coords.latitude.toFixed(1)+","+p.coords.longitude.toFixed(1); save(); syncUI(); load(); toast("Distances now measured from your location"); },
+    ()=>toast("Location is off for this app. Type your ZIP under Filters instead."), {timeout:12000,maximumAge:3600000});
+}
+window.useMyLocation=useMyLocation;
+function wireControls(){
+  const pb=$("#priceBtn"); if(pb) pb.onclick=()=>{ window.pickSort(st.sort==="price_desc"?"price_asc":"price_desc"); };
+  const cb=$("#closestBtn"); if(cb) cb.onclick=()=>{ window.pickSort("closest"); };
+  const more=$("#moreSorts"), menu=$("#moreMenu");
+  if(more&&menu){ more.onclick=e=>{ e.stopPropagation(); menu.hidden=!menu.hidden; };
+    menu.onclick=e=>{ const b=e.target.closest("button[data-v]"); if(!b) return; menu.hidden=true; window.pickSort(b.dataset.v); };
+    document.addEventListener("click",()=>{ if(menu) menu.hidden=true; }); }
+  const cats=$("#catrow"); if(cats) cats.onclick=e=>{ const b=e.target.closest("button[data-cat]"); if(!b) return; st.cat=b.dataset.cat; save(); load(); };
+  if($("#bracket")) $("#bracket").onchange=e=>{ st.bracket=e.target.value; save(); load(); };
+  if($("#locBtn")) $("#locBtn").onclick=useMyLocation;
+  if($("#saveSearch")) $("#saveSearch").onclick=()=>{ const s={q:st.q||"",miles:st.miles||"",bracket:st.bracket||"",cat:st.cat||""}; if(!s.q&&!s.miles&&!s.bracket&&!s.cat){ toast("Set a keyword, a category, a price range or a distance first, then save it."); return; } if(window.LR&&LR.addSearch) LR.addSearch(s); };
+}
+
+window.catMatch=catMatch; window.renderCats=renderCats; window.renderSorts=renderSorts; window.renderBrackets=renderBrackets; window.catState=catState; window.defaultCatState=defaultCatState; window.enabledCats=enabledCats; window.catLabel=catLabel; window.DEF_BRACKETS=DEF_BRACKETS; window.DEF_SORTS=DEF_SORTS; window.bracketOpts=bracketOpts; window.moneyShort=moneyShort;
+
 
 const $ = s => document.querySelector(s);
 const LS = { get:(k,d)=>{try{const v=localStorage.getItem("ipu_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set:(k,v)=>{try{localStorage.setItem("ipu_"+k,JSON.stringify(v))}catch(e){}} };
@@ -420,87 +501,6 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(tru
 if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js");
 
 $("#filtToggle").onclick=()=>{const o=$("#bar").classList.toggle("open");$("#filtToggle").setAttribute("aria-expanded",o)};
-const CATS_DEFAULT=[{"id":"excavators","label":"Excavators"},{"id":"dozers","label":"Dozers"},{"id":"wheel-loaders","label":"Wheel loaders"},{"id":"skid-steers","label":"Skid steers"},{"id":"backhoes","label":"Backhoes"},{"id":"tractors","label":"Tractors"},{"id":"forklifts","label":"Forklifts"},{"id":"semi-trucks","label":"Semi trucks"},{"id":"dump-trucks","label":"Dump trucks"},{"id":"flatbed-trucks","label":"Flatbed trucks"},{"id":"pickup-trucks","label":"Pickup trucks"},{"id":"service-trucks","label":"Service trucks"},{"id":"specialty-trucks","label":"Specialty trucks"},{"id":"trailers","label":"Trailers"},{"id":"cranes","label":"Cranes"},{"id":"aerial-lifts","label":"Aerial lifts"},{"id":"compactors-pavers","label":"Compactors and pavers"},{"id":"graders","label":"Graders"},{"id":"generators","label":"Generators"},{"id":"compressors","label":"Compressors"},{"id":"welders","label":"Welders"},{"id":"attachments","label":"Attachments"},{"id":"shoring","label":"Shoring"},{"id":"mowers","label":"Mowers"},{"id":"utility-vehicles","label":"Utility vehicles"},{"id":"vehicles","label":"Vehicles"},{"id":"arrow-boards","label":"Arrow boards"},{"id":"site-equipment","label":"Site equipment"},{"id":"other","label":"Other"}];
-/* Category chips, price toggle, closest, brackets, last-checked helpers. CATS_DEFAULT is injected at build time. */
-const DEF_BRACKETS=[10000,50000,100000], DEF_SORTS={price:true,closest:true,biggest:false,newest:false};
-function moneyShort(n){return n>=1000?"$"+(n/1000).toLocaleString("en-US",{maximumFractionDigits:n%1000?1:0})+"k":"$"+n.toLocaleString()}
-function bracketOpts(edges){
-  const e=[...new Set((edges||DEF_BRACKETS).map(Number).filter(n=>n>0))].sort((a,b)=>a-b);
-  const out=[{v:"",l:"Any price"}];
-  e.forEach((x,i)=>{ const lo=i?e[i-1]:0; out.push({v:lo+"-"+x, l:(lo?moneyShort(lo)+"–"+moneyShort(x):"Under "+moneyShort(x))}); });
-  out.push({v:e[e.length-1]+"-", l:"Over "+moneyShort(e[e.length-1])});
-  return out;
-}
-function defaultCatState(){ return {order:CATS_DEFAULT.map(c=>c.id), off:[], labels:{}, custom:[]}; }
-function catState(){ const d=defaultCatState(), c=st.cats||{}; return {order:Array.isArray(c.order)&&c.order.length?c.order.slice():d.order, off:Array.isArray(c.off)?c.off.slice():[], labels:c.labels&&typeof c.labels==="object"?{...c.labels}:{}, custom:Array.isArray(c.custom)?c.custom.slice():[]}; }
-function catLabel(id){ const s=catState(); if(s.labels[id]) return s.labels[id]; const b=CATS_DEFAULT.find(c=>c.id===id); if(b) return b.label; const u=s.custom.find(c=>c.id===id); return (u&&u.label)||id; }
-function catMatch(l, id){
-  if(!id) return true;
-  const u=(st.cats&&(st.cats.custom||[]).find(c=>c.id===id));
-  if(u){ const hay=((l.title||"")+" "+(l.name||"")).toLowerCase(); return (u.keywords||[]).some(k=>k&&hay.includes(String(k).toLowerCase())); }
-  return l.category===id;
-}
-function enabledCats(){
-  const s=catState(), seen=new Set(), out=[];
-  for(const id of s.order.concat(s.custom.map(c=>c.id), CATS_DEFAULT.map(c=>c.id))){
-    if(seen.has(id)||s.off.includes(id)) continue; seen.add(id); out.push(id);
-  }
-  return out;
-}
-function renderBrackets(){
-  const sel=$("#bracket"); if(!sel) return;
-  const cur=st.bracket||"", opts=bracketOpts(st.brackets||DEF_BRACKETS);
-  sel.innerHTML=opts.map(o=>`<option value="${o.v}">${o.l}</option>`).join("");
-  if(!opts.some(o=>o.v===cur)) st.bracket="";
-  sel.value=st.bracket||"";
-}
-window.CATS_DEFAULT=typeof CATS_DEFAULT!=="undefined"?CATS_DEFAULT:window.CATS_DEFAULT;
-function renderCats(){
-  const row=$("#catrow"); if(!row) return;
-  const src=window._preCatLots||ALL;
-  const ids=enabledCats();
-  const count=id=>src.filter(l=>catMatch(l,id)).length;
-  row.innerHTML=`<button type="button" data-cat="" class="${st.cat?"":"on"}">All<small>${src.length}</small></button>`+ids.map(id=>`<button type="button" data-cat="${id}" class="${st.cat===id?"on":""}">${esc(catLabel(id))}<small>${count(id)}</small></button>`).join("");
-}
-function renderSorts(){
-  const on=Object.assign({},DEF_SORTS,st.sortsOn||{});
-  const pb=$("#priceBtn"), cb=$("#closestBtn"), wrap=$("#moreWrap"), menu=$("#moreMenu");
-  if(pb){ pb.hidden=!on.price; const desc=st.sort==="price_desc", asc=st.sort==="price_asc";
-    pb.classList.toggle("on", desc||asc); pb.setAttribute("aria-pressed", desc||asc);
-    pb.innerHTML=desc?"Price ↓":asc?"Price ↑":"Price"; }
-  if(cb){ cb.hidden=!on.closest; cb.classList.toggle("on", st.sort==="closest"); cb.setAttribute("aria-pressed", st.sort==="closest"); }
-  const extras=[];
-  if(on.biggest) extras.push(["biggest","Biggest"]);
-  if(on.newest) extras.push(["newest","Newest"]);
-  if(wrap){ wrap.hidden=extras.length===0;
-    if(menu){ menu.innerHTML=extras.map(([v,l])=>`<button type="button" data-v="${v}" class="${st.sort===v?"on":""}">${l}</button>`).join(""); } }
-}
-window.pickSort=function(v){
-  st.sort=v; save(); syncUI(); load();
-  if(v==="closest"){ const home=!st.zip||st.zip==="49339"; if(!LS.get("locAsked",false)){ LS.set("locAsked",true); useMyLocation(); } }
-};
-function useMyLocation(){
-  if(!navigator.geolocation){ toast("This device can't share its location. Type your ZIP under Filters."); return; }
-  toast("Asking for your location…");
-  navigator.geolocation.getCurrentPosition(p=>{ st.zip="gps:"+p.coords.latitude.toFixed(1)+","+p.coords.longitude.toFixed(1); save(); syncUI(); load(); toast("Distances now measured from your location"); },
-    ()=>toast("Location is off for this app. Type your ZIP under Filters instead."), {timeout:12000,maximumAge:3600000});
-}
-window.useMyLocation=useMyLocation;
-function wireControls(){
-  const pb=$("#priceBtn"); if(pb) pb.onclick=()=>{ window.pickSort(st.sort==="price_desc"?"price_asc":"price_desc"); };
-  const cb=$("#closestBtn"); if(cb) cb.onclick=()=>{ window.pickSort("closest"); };
-  const more=$("#moreSorts"), menu=$("#moreMenu");
-  if(more&&menu){ more.onclick=e=>{ e.stopPropagation(); menu.hidden=!menu.hidden; };
-    menu.onclick=e=>{ const b=e.target.closest("button[data-v]"); if(!b) return; menu.hidden=true; window.pickSort(b.dataset.v); };
-    document.addEventListener("click",()=>{ if(menu) menu.hidden=true; }); }
-  const cats=$("#catrow"); if(cats) cats.onclick=e=>{ const b=e.target.closest("button[data-cat]"); if(!b) return; st.cat=b.dataset.cat; save(); load(); };
-  if($("#bracket")) $("#bracket").onchange=e=>{ st.bracket=e.target.value; save(); load(); };
-  if($("#locBtn")) $("#locBtn").onclick=useMyLocation;
-  if($("#saveSearch")) $("#saveSearch").onclick=()=>{ const s={q:st.q||"",miles:st.miles||"",bracket:st.bracket||"",cat:st.cat||""}; if(!s.q&&!s.miles&&!s.bracket&&!s.cat){ toast("Set a keyword, a category, a price range or a distance first, then save it."); return; } if(window.LR&&LR.addSearch) LR.addSearch(s); };
-}
-
-window.catMatch=catMatch; window.renderCats=renderCats; window.renderSorts=renderSorts; window.renderBrackets=renderBrackets; window.catState=catState; window.defaultCatState=defaultCatState; window.enabledCats=enabledCats; window.catLabel=catLabel; window.DEF_BRACKETS=DEF_BRACKETS; window.DEF_SORTS=DEF_SORTS; window.bracketOpts=bracketOpts; window.moneyShort=moneyShort;
-
 wireControls();
 
 </script>
