@@ -244,6 +244,7 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
     <span class="lbl">View</span>
     <button type="button" id="priceBtn" aria-pressed="false">Price</button>
     <button type="button" id="closestBtn" aria-pressed="false">Closest to me</button>
+    <button type="button" id="newestBtn" aria-pressed="false">Newest</button>
     <span class="morewrap" id="moreWrap" hidden><button type="button" id="moreSorts">More sorts</button><div class="moremenu" id="moreMenu" hidden></div></span>
   </div>
   <div class="catrow" id="catrow" role="tablist" aria-label="Categories"></div>
@@ -258,7 +259,7 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
 <script>
 const CATS_DEFAULT=[{"id":"excavators","label":"Excavators"},{"id":"dozers","label":"Dozers"},{"id":"wheel-loaders","label":"Wheel loaders"},{"id":"skid-steers","label":"Skid steers"},{"id":"backhoes","label":"Backhoes"},{"id":"tractors","label":"Tractors"},{"id":"forklifts","label":"Forklifts"},{"id":"semi-trucks","label":"Semi trucks"},{"id":"dump-trucks","label":"Dump trucks"},{"id":"flatbed-trucks","label":"Flatbed trucks"},{"id":"pickup-trucks","label":"Pickup trucks"},{"id":"service-trucks","label":"Service trucks"},{"id":"specialty-trucks","label":"Specialty trucks"},{"id":"trailers","label":"Trailers"},{"id":"cranes","label":"Cranes"},{"id":"aerial-lifts","label":"Aerial lifts"},{"id":"compactors-pavers","label":"Compactors and pavers"},{"id":"graders","label":"Graders"},{"id":"generators","label":"Generators"},{"id":"compressors","label":"Compressors"},{"id":"welders","label":"Welders"},{"id":"attachments","label":"Attachments"},{"id":"shoring","label":"Shoring"},{"id":"mowers","label":"Mowers"},{"id":"utility-vehicles","label":"Utility vehicles"},{"id":"vehicles","label":"Vehicles"},{"id":"arrow-boards","label":"Arrow boards"},{"id":"site-equipment","label":"Site equipment"},{"id":"other","label":"Other"}];
 /* Category chips, price toggle, closest, brackets, last-checked helpers. CATS_DEFAULT is injected at build time. */
-const DEF_BRACKETS=[10000,50000,100000], DEF_SORTS={price:true,closest:true,biggest:false,newest:false};
+const DEF_BRACKETS=[10000,50000,100000], DEF_SORTS={price:true,closest:true,biggest:false,newest:true};
 function moneyShort(n){return n>=1000?"$"+(n/1000).toLocaleString("en-US",{maximumFractionDigits:n%1000?1:0})+"k":"$"+n.toLocaleString()}
 function bracketOpts(edges){
   const e=[...new Set((edges||DEF_BRACKETS).map(Number).filter(n=>n>0))].sort((a,b)=>a-b);
@@ -300,14 +301,14 @@ function renderCats(){
 }
 function renderSorts(){
   const on=Object.assign({},DEF_SORTS,st.sortsOn||{});
-  const pb=$("#priceBtn"), cb=$("#closestBtn"), wrap=$("#moreWrap"), menu=$("#moreMenu");
+  const pb=$("#priceBtn"), cb=$("#closestBtn"), nb=$("#newestBtn"), wrap=$("#moreWrap"), menu=$("#moreMenu");
+  if(nb){ nb.hidden=!on.newest; nb.classList.toggle("on", st.sort==="newest"); nb.setAttribute("aria-pressed", st.sort==="newest"); }
   if(pb){ pb.hidden=!on.price; const desc=st.sort==="price_desc", asc=st.sort==="price_asc";
     pb.classList.toggle("on", desc||asc); pb.setAttribute("aria-pressed", desc||asc);
     pb.innerHTML=desc?"Price ↓":asc?"Price ↑":"Price"; }
   if(cb){ cb.hidden=!on.closest; cb.classList.toggle("on", st.sort==="closest"); cb.setAttribute("aria-pressed", st.sort==="closest"); }
   const extras=[];
   if(on.biggest) extras.push(["biggest","Biggest"]);
-  if(on.newest) extras.push(["newest","Newest"]);
   if(wrap){ wrap.hidden=extras.length===0;
     if(menu){ menu.innerHTML=extras.map(([v,l])=>`<button type="button" data-v="${v}" class="${st.sort===v?"on":""}">${l}</button>`).join(""); } }
 }
@@ -325,6 +326,7 @@ window.useMyLocation=useMyLocation;
 function wireControls(){
   const pb=$("#priceBtn"); if(pb) pb.onclick=()=>{ window.pickSort(st.sort==="price_desc"?"price_asc":"price_desc"); };
   const cb=$("#closestBtn"); if(cb) cb.onclick=()=>{ window.pickSort("closest"); };
+  const nb=$("#newestBtn"); if(nb) nb.onclick=()=>{ window.pickSort("newest"); };
   const more=$("#moreSorts"), menu=$("#moreMenu");
   if(more&&menu){ more.onclick=e=>{ e.stopPropagation(); menu.hidden=!menu.hidden; };
     menu.onclick=e=>{ const b=e.target.closest("button[data-v]"); if(!b) return; menu.hidden=true; window.pickSort(b.dataset.v); };
@@ -340,9 +342,10 @@ window.catMatch=catMatch; window.renderCats=renderCats; window.renderSorts=rende
 
 const $ = s => document.querySelector(s);
 const LS = { get:(k,d)=>{try{const v=localStorage.getItem("ipu_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set:(k,v)=>{try{localStorage.setItem("ipu_"+k,JSON.stringify(v))}catch(e){}} };
-const st = Object.assign({q:"",status:"all",relisted:"all",sort:"price_desc",miles:"",days:"7",savedOnly:false,showHidden:false,zip:"49339",cat:"",bracket:"",brackets:[10000,50000,100000],sortsOn:{price:true,closest:true,biggest:false,newest:false},cats:null}, LS.get("filters",{}));
+const st = Object.assign({q:"",status:"all",relisted:"all",sort:"price_desc",miles:"",days:"7",savedOnly:false,showHidden:false,zip:"49339",cat:"",bracket:"",brackets:[10000,50000,100000],sortsOn:{price:true,closest:true,biggest:false,newest:true},sortsV:2,cats:null}, LS.get("filters",{}));
 if(!Array.isArray(st.brackets)||!st.brackets.length) st.brackets=[10000,50000,100000];
-if(!st.sortsOn||typeof st.sortsOn!=="object") st.sortsOn={price:true,closest:true,biggest:false,newest:false};
+if(!st.sortsOn||typeof st.sortsOn!=="object") st.sortsOn={price:true,closest:true,biggest:false,newest:true};
+if(st.sortsV!==2){ st.sortsOn.newest=true; st.sortsV=2; }
 if((st.sort==="biggest"||st.sort==="newest")&&!st.sortsOn[st.sort]) st.sort="price_desc";
 let saved = new Set(LS.get("saved",[])), hidden = new Set(LS.get("hidden",[]));
 let lots = [], shown = 60, origin = null;
