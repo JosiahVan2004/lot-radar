@@ -201,6 +201,9 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
 
 .aucrow{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
 .aucrow .lbl{flex:none}
+.flagrow{margin-top:-6px;flex-wrap:wrap}#flagRow{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
+#flagRow button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line);background:#fff;border-radius:999px;font-weight:650;font-size:.84rem;cursor:pointer;color:inherit}
+#flagRow button small{font-weight:700;opacity:.55}#flagRow button.on{background:#111315;color:#fff;border-color:#111315}#flagRow button.on small{opacity:.8}
 #aucBtn{display:inline-flex;align-items:center;gap:8px;height:42px;max-width:100%;padding:0 14px;border:1px solid var(--line);background:#fff;border-radius:999px;font-weight:650;font-size:.9rem;cursor:pointer;min-width:0}
 #aucBtn svg{width:16px;height:16px;flex:none}#aucBtn svg.chev{width:12px;height:8px;margin-left:2px}
 #aucBtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -296,6 +299,7 @@ body.noscroll{overflow:hidden}
     <span class="morewrap" id="moreWrap" hidden><button type="button" id="moreSorts">More sorts</button><div class="moremenu" id="moreMenu" hidden></div></span>
   </div>
   <div class="aucrow" id="aucrow"><span class="lbl">Auction</span><button type="button" id="aucBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10"/><path d="m16 16 6-6M8 8l6-6M9 7l8 8M21 11l-8-8"/></svg><span>All auctions</span><svg class="chev" viewBox="0 0 12 8"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+  <div class="aucrow flagrow" id="flagWrap"><span class="lbl">Show</span><div id="flagRow" role="group" aria-label="Status filters"></div></div>
   <div class="catrow" id="catrow" role="tablist" aria-label="Categories"></div>
   <div class="livebar" id="liveBar" hidden></div>
   <div class="sumrow"><div id="sub">Loading…</div><div class="sumright"><div class="viewtog" id="viewTog" role="tablist" aria-label="View as"><button type="button" data-v="list" class="on" aria-selected="true">List</button><button type="button" data-v="map" aria-selected="false">Map</button></div><div class="meta2" id="locLbl"></div></div></div>
@@ -615,15 +619,33 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#aucClear")){ aucPick(""); }
 });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") aucClose(); });
+// ---- status toggles (Marketplace / No bids / Relisted): combine, any-match ----
+const FLAGS=[{k:"mp",l:"Marketplace"},{k:"nobid",l:"No bids"},{k:"relist",l:"Relisted"}];
+function flagMatch(l,k){
+  if(k==="mp") return !!(l.market&&l.market.mp);
+  if(k==="nobid") return l.status==="no_bids"&&!l.is_relisted;   // no bids and not coming back in a later auction
+  if(k==="relist") return !!l.is_relisted;
+  return false;
+}
+function flgList(){ return (Array.isArray(st.flags)?st.flags:[]).filter(k=>FLAGS.some(f=>f.k===k)); }
+function flagSync(){
+  const FLG=flgList();
+  const row=document.getElementById("flagRow"); if(!row) return;
+  row.innerHTML=FLAGS.map(f=>`<button type="button" data-flag="${f.k}" class="${FLG.includes(f.k)?"on":""}" aria-pressed="${FLG.includes(f.k)}">${f.l}<small>${ALL.filter(l=>flagMatch(l,f.k)).length}</small></button>`).join("");
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("#flagRow button[data-flag]"); if(!b) return;
+  const k=b.dataset.flag, s=new Set(Array.isArray(st.flags)?st.flags:[]); s.has(k)?s.delete(k):s.add(k); st.flags=[...s]; save(); flagSync(); lots=applyQuery(); shown=60; render(); });
 function applyQuery(){
+  const FLG=flgList();
   const since=st.days?etDay(parseInt(st.days)-1):null, maxm=st.miles?parseFloat(st.miles):null;
   let out=ALL.filter(l=>{
     if(st.bracket){ const p=l.price_n, parts=String(st.bracket).split("-"), lo=parts[0]===""?null:parseFloat(parts[0]), hi=parts[1]===""?null:parseFloat(parts[1]); if(p==null) return false; if(lo!=null&&p<lo) return false; if(hi!=null&&p>=hi) return false; }
     if(st.status!=="all"&&l.status!==st.status) return false;
     if(st.relisted==="fresh"&&l.is_relisted) return false;
     if(st.relisted==="relisted"&&!l.is_relisted) return false;
+    if(FLG.length&&!FLG.some(k=>flagMatch(l,k))) return false;   // status toggles: a lot shows if it matches ANY selected one
     if(AUC&&String(l.auction_id||"")!==AUC) return false;
-    if(since&&!AUC&&!(l.close_date&&l.close_date>=since)) return false;   // picking an auction overrides the date filter
+    if(since&&!AUC&&!FLG.length&&!(l.close_date&&l.close_date>=since)) return false;   // picking an auction or a status toggle overrides the date window   // picking an auction overrides the date filter
     return true;
   });
   const qd=lrItemQuery(st.q); window._qItem=qd;
@@ -672,7 +694,7 @@ function card(l){
   const rsv = l.reserve===1||l.reserve===true;
   const sb = (l.status==="no_bids" ? '<span class="b nb">No bids</span>'+(rsv?'<span class="b rsv">Reserve</span>':'') : (rsv ? '<span class="b un rsv">Reserve not met</span>' : '<span class="b un">Unsold</span>')) + (window._liveRecent&&window._liveRecent.has(l.item) ? '<span class="justin">Just closed</span>' : '');
   // listed for sale on IronPlanet right now outside an auction (seen by the availability check)
-  const mkb = l.market ? `<span class="b mk">${esc(l.market.kind)}${l.market.price?" "+esc(money(l.market.price)):""}</span>` : "";
+  const mp = l.market&&l.market.mp, mkb = l.market ? (mp ? `<span class="b mk">Marketplace${l.market.offer?" · high offer "+esc(money(l.market.high_offer)):""}</span>` : `<span class="b mk">${esc(l.market.kind)}${l.market.price?" "+esc(money(l.market.price)):""}</span>`) : "";
   const rlb = l.is_relisted ? `<span class="b rlb">${I.relist}Relisted</span>` : "";
   const relistAmt=(()=>{ const rp=l.relist_price; if(!rp) return "Relisted price not listed";
     const n=p=>{const x=parseFloat(String(p||"").replace(/[^\d.]/g,"")); return isNaN(x)?null:x};
@@ -685,7 +707,7 @@ function card(l){
     <div class="ph"><a href="${esc(l.url)}" target="_blank" rel="noopener" style="position:absolute;inset:0;display:block" aria-label="Open ${esc(l.name||l.title)} on IronPlanet"><img loading="lazy" referrerpolicy="no-referrer" src="${l.photo}" alt="${esc(l.name||l.title)}" onerror="noPhoto(this)"></a><div class="badges">${sb}${rlb}${mkb}</div><button class="star${sv?" on":""}" data-act="save" aria-label="${sv?"Remove from saved":"Save"}">${I.star}</button></div>
     <div class="body">
       <h3 class="title">${esc(l.name||l.title)}</h3>
-      <div class="pr"><span class="price">${esc(money(l.price))}</span><span class="plbl">${priceLbl}</span></div>
+      <div class="pr"><span class="price">${esc(money(mp?(l.market.offer?l.market.high_offer:l.market.asking||l.price):l.price))}</span><span class="plbl">${mp?(l.market.offer?"Current high offer (Marketplace)":"Marketplace asking price · no offers shown"):priceLbl}</span></div>
       <div class="facts"><div>${I.pin}<span>${esc(l.location||"")} ${mi}</span></div><div>${I.cal}<span class="ctime">${esc(closeLabel(l))}</span></div>${l.usage?`<div>${I.gauge}<span>${esc(l.usage)}</span></div>`:""}</div>
       <div class="tags"><span class="tag">${esc(l.site||"IronPlanet")}</span><span class="tag">#${esc(l.item)}</span></div>
       ${rl}
@@ -701,6 +723,7 @@ function render(){
   $("#sCount").textContent = v.length.toLocaleString(); $("#sRel").textContent = rel.toLocaleString();
   $("#sub").innerHTML = window._qItem ? `Item # <b>${esc(window._qItem)}</b>: <b>${v.length}</b> match${v.length===1?"":"es"} · searching all lots (filters ignored)` : (AUC ? `<b>${v.length.toLocaleString()}</b> unsold from <b>${esc(aucName(AUC)||"this auction")}</b> · <button type="button" class="linkbtn" id="aucClear">Show all auctions</button>` : `Showing <b>${Math.min(shown,v.length).toLocaleString()}</b> of <b>${v.length.toLocaleString()}</b> lots` + (window._stat ? " · "+window._stat : ""));
   if(window.aucBtnSync) aucBtnSync();
+  if(window.flagSync) flagSync();
   if(window.renderCats) renderCats();
   if(window.lrLiveCounts) lrLiveCounts(true);
   if(window.lrMapRender) lrMapRender(v);
@@ -813,9 +836,10 @@ function lrLoadLeaflet(){
   return _leaf=js("./vendor/leaflet.js").then(()=>js("./vendor/leaflet.markercluster.js"));
 }
 function lrPopup(l){
+  const mpp=l.market&&l.market.mp; if(mpp){ l=Object.assign({},l,{price:l.market.offer?l.market.high_offer:(l.market.asking||l.price)}); }
   const st=l.status==="no_bids"?'<span class="b nb">No bids</span>':((l.reserve===1||l.reserve===true)?'<span class="b un">Reserve not met</span>':'<span class="b un">Unsold</span>');
-  const extra=(l.is_relisted?'<span class="b rlb">Relisted</span>':"")+(l.market?`<span class="b mk">${esc(l.market.kind)}</span>`:"");
-  const pl=l.status==="no_bids"?"opening, no bids":(l.bids?"high bid":"");
+  const extra=(l.is_relisted?'<span class="b rlb">Relisted</span>':"")+(l.market?`<span class="b mk">${mpp?"Marketplace":esc(l.market.kind)}</span>`:"");
+  const pl=mpp?(l.market.offer?"high offer":"asking · no offers shown"):(l.status==="no_bids"?"opening, no bids":(l.bids?"high bid":""));
   return `<div class="mpc">${l.photo_url?`<img src="${esc(l.photo_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}<h4>${esc(l.name||l.title)}</h4>
     <div class="mpp">${esc(money(l.price))}<small>${pl}</small></div>
     <div class="ml">${esc(l.location||"")}${l.miles!=null?` · ${l.miles.toLocaleString()}${l.geo_exact?"":"±"} mi`:""}</div>
