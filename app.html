@@ -595,7 +595,7 @@ window.dedupeLots=dedupeLots;
 function lrItemQuery(q){ q=String(q||"").trim(); if(!q) return ""; const t=q.replace(/^(item|lot)\s*(no\.?|number|#)?\s*/i,""); if(!/^[#\s\d-]+$/.test(t)) return ""; const d=t.replace(/\D/g,""); return d.length>=5?d:""; }   // 4 digits stays a normal search (could be a year), item matches are added there
 async function fetchData(){
   const r=await fetch("./lots.json?t="+Math.floor(Date.now()/60000),{cache:"no-store"}); if(!r.ok) throw 0;
-  const d=await r.json(); d.checked=d.checked||d.generated; ALL=dedupeLots(d.lots); meta=d; return d;
+  const d=await r.json(); d.checked=d.checked||d.generated; ALL=dedupeLots(d.lots); meta=d; window.LR_HIDE_NS=!!(d.hide_nonstandard||d.hide_ns); return d;
 }
 // ---- auction picker: every auction we have unsold lots from (newest first) + the live one. Session only (not saved).
 let AUC="";
@@ -655,6 +655,7 @@ function applyQuery(){
     if(st.relisted==="fresh"&&l.is_relisted) return false;
     if(st.relisted==="relisted"&&!l.is_relisted) return false;
     if(st.relisted==="sealed"&&!l.sealed) return false;
+    if(window.LR_HIDE_NS&&l.sealed&&st.relisted!=="sealed"&&!lrItemQuery(st.q)) return false;   // switch ON: sealed lots only under Filters > Sealed auction
     if(FLG.length&&!FLG.some(k=>flagMatch(l,k))) return false;   // status toggles: a lot shows if it matches ANY selected one
     if(AUC&&String(l.auction_id||"")!==AUC) return false;
     if(since&&!AUC&&!FLG.length&&st.relisted!=="sealed"&&!(l.close_date&&l.close_date>=since)) return false;   // picking an auction or a status toggle overrides the date window   // picking an auction overrides the date filter
