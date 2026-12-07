@@ -691,8 +691,10 @@ window.closeLabel=closeLabel;
 function noPhoto(img){const p=img.parentNode; img.remove(); p.insertAdjacentHTML('beforeend','<div class="none">'+I.img+'No photo</div>')}
 function card(l){
   // reserve: 1 = IronPlanet's listing said "auctioned with a reserve"; had bids + no sale on a reserve lot = reserve not met
-  const rsv = l.reserve===1||l.reserve===true;
-  const sb = (l.status==="no_bids" ? '<span class="b nb">No bids</span>'+(rsv?'<span class="b rsv">Reserve</span>':'') : (rsv ? '<span class="b un rsv">Reserve not met</span>' : '<span class="b un">Unsold</span>')) + (window._liveRecent&&window._liveRecent.has(l.item) ? '<span class="justin">Just closed</span>' : '');
+  // l.rsv from export: not_met = closed with bids but no sale (IronPlanet only holds a lot back when the reserve isn't met) or note said reserve;
+  // had = note said reserve, no bids; maybe = didn't sell, bid count never seen
+  const rs = l.rsv || ((l.reserve===1||l.reserve===true) ? (l.status==="no_bids"?"had":"not_met") : ""), rsv = rs==="had"||rs==="not_met";
+  const sb = (l.status==="no_bids" ? '<span class="b nb">No bids</span>'+(rs==="had"?'<span class="b rsv">Reserve</span>':'') : (rs==="not_met" ? '<span class="b un rsv">Reserve not met</span>' : '<span class="b un">Unsold</span>'+(rs==="maybe"?'<span class="b rsv">Reserve?</span>':''))) + (window._liveRecent&&window._liveRecent.has(l.item) ? '<span class="justin">Just closed</span>' : '');
   // listed for sale on IronPlanet right now outside an auction (seen by the availability check)
   const mp = l.market&&l.market.mp, mkb = l.market ? (mp ? `<span class="b mk">Marketplace${l.market.offer?" · high offer "+esc(money(l.market.high_offer)):""}</span>` : `<span class="b mk">${esc(l.market.kind)}${l.market.price?" "+esc(money(l.market.price)):""}</span>`) : "";
   const rlb = l.is_relisted ? `<span class="b rlb">${I.relist}Relisted</span>` : "";
@@ -701,7 +703,7 @@ function card(l){
     return "Relisted at "+money(rp)+(n(rp)!=null&&n(l.price)!=null&&n(rp)===n(l.price)?" — same price":""); })();
   const rl = l.is_relisted ? `<div class="rlbox">${I.relist}<div><b>Sells again${l.relist_auction_date?" "+esc(dateOnly(l.relist_auction_date)):""}</b><small class="rp">${esc(relistAmt)}</small><small>${esc(l.relist_auction_name||"")}${(l.relist_reserve===1||l.relist_reserve===true)?" · has a reserve":""}${l.relist_close_ms?" · closes "+esc(fmtET(l.relist_close_ms)):""}</small></div></div>` : "";
   const mi = l.miles!=null ? `<span class="mi">${l.miles.toLocaleString()}${l.miles_exact?"":"±"} mi away</span>` : "";
-  const priceLbl = l.status==="no_bids" ? "Opening price, no bids"+(rsv?" · had a reserve":"") : (rsv ? "High bid, reserve not met" : (l.bids ? "High bid, didn't sell" : "Didn't sell"));
+  const priceLbl = l.status==="no_bids" ? "Opening price, no bids"+(rs==="had"?" · had a reserve":"") : (rs==="not_met" ? "High bid, reserve not met" : (rs==="maybe" ? "Didn't sell · bids not seen, likely reserve" : (l.bids ? "High bid, didn't sell" : "Didn't sell")));
   const sv = saved.has(l.item);
   return `<article class="card${l.is_relisted?" rl":""}" data-item="${l.item}">
     <div class="ph"><a href="${esc(l.url)}" target="_blank" rel="noopener" style="position:absolute;inset:0;display:block" aria-label="Open ${esc(l.name||l.title)} on IronPlanet"><img loading="lazy" referrerpolicy="no-referrer" src="${l.photo}" alt="${esc(l.name||l.title)}" onerror="noPhoto(this)"></a><div class="badges">${sb}${rlb}${mkb}</div><button class="star${sv?" on":""}" data-act="save" aria-label="${sv?"Remove from saved":"Save"}">${I.star}</button></div>
@@ -837,7 +839,8 @@ function lrLoadLeaflet(){
 }
 function lrPopup(l){
   const mpp=l.market&&l.market.mp; if(mpp){ l=Object.assign({},l,{price:l.market.offer?l.market.high_offer:(l.market.asking||l.price)}); }
-  const st=l.status==="no_bids"?'<span class="b nb">No bids</span>':((l.reserve===1||l.reserve===true)?'<span class="b un">Reserve not met</span>':'<span class="b un">Unsold</span>');
+  const rs=l.rsv||((l.reserve===1||l.reserve===true)?(l.status==="no_bids"?"had":"not_met"):"");
+  const st=l.status==="no_bids"?'<span class="b nb">No bids</span>'+(rs==="had"?'<span class="b rsv">Reserve</span>':''):(rs==="not_met"?'<span class="b un">Reserve not met</span>':'<span class="b un">Unsold</span>'+(rs==="maybe"?'<span class="b rsv">Reserve?</span>':''));
   const extra=(l.is_relisted?'<span class="b rlb">Relisted</span>':"")+(l.market?`<span class="b mk">${mpp?"Marketplace":esc(l.market.kind)}</span>`:"");
   const pl=mpp?(l.market.offer?"high offer":"asking · no offers shown"):(l.status==="no_bids"?"opening, no bids":(l.bids?"high bid":""));
   return `<div class="mpc">${l.photo_url?`<img src="${esc(l.photo_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}<h4>${esc(l.name||l.title)}</h4>
