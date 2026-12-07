@@ -200,6 +200,12 @@ select{appearance:none;-webkit-appearance:none;height:42px;border:1px solid var(
 .card .justin{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e5484d;color:#fff;font-size:.72rem;font-weight:700;vertical-align:middle}
 
 .aucrow{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
+.nextauc{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:10px 0 14px;padding:7px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:.84rem;line-height:1.3}
+a.nextauc{color:inherit;text-decoration:none;cursor:pointer}a.nextauc:hover{border-color:#111315}a.nextauc[hidden]{display:none}
+.nextauc .na-l{font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#6b6f76)}
+.nextauc b{font-weight:750;min-width:0}.nextauc .na-w{color:var(--muted,#6b6f76)}
+.nextauc .na-cd{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nextauc.live .na-cd{color:#0f7b3f}
 .aucrow .lbl{flex:none}
 .flagrow{margin-top:-6px;flex-wrap:wrap}#flagRow{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
 #flagRow button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line);background:#fff;border-radius:999px;font-weight:650;font-size:.84rem;cursor:pointer;color:inherit}
@@ -259,6 +265,7 @@ body.noscroll{overflow:hidden}
   <section class="intro">
     <div>
       <div class="eyebrow"><span class="dot"></span>IronPlanet · TruckPlanet · GovPlanet</div>
+      <a id="nextAuc" class="nextauc" hidden target="_blank" rel="noopener"><span class="na-l">Next auction ↗</span><b id="naName"></b><span id="naWhen" class="na-w"></span><span id="naCd" class="na-cd" aria-live="off"></span></a>
       <h1>Unsold and no-bid lots</h1>
       <p class="lead">Equipment and trucks that closed without a sale. Relisted lots are marked.</p>
     </div>
@@ -690,11 +697,9 @@ function closeLabel(l){
 window.closeLabel=closeLabel;
 function noPhoto(img){const p=img.parentNode; img.remove(); p.insertAdjacentHTML('beforeend','<div class="none">'+I.img+'No photo</div>')}
 function card(l){
-  // reserve: 1 = IronPlanet's listing said "auctioned with a reserve"; had bids + no sale on a reserve lot = reserve not met
-  // l.rsv from export: not_met = closed with bids but no sale (IronPlanet only holds a lot back when the reserve isn't met) or note said reserve;
-  // had = note said reserve, no bids; maybe = didn't sell, bid count never seen
-  const rs = l.rsv || ((l.reserve===1||l.reserve===true) ? (l.status==="no_bids"?"had":"not_met") : ""), rsv = rs==="had"||rs==="not_met";
-  const sb = (l.status==="no_bids" ? '<span class="b nb">No bids</span>'+(rs==="had"?'<span class="b rsv">Reserve</span>':'') : (rs==="not_met" ? '<span class="b un rsv">Reserve not met</span>' : '<span class="b un">Unsold</span>'+(rs==="maybe"?'<span class="b rsv">Reserve?</span>':''))) + (window._liveRecent&&window._liveRecent.has(l.item) ? '<span class="justin">Just closed</span>' : '');
+  // had = IronPlanet note said reserve; not_met = note said reserve + had bids, not sold. No note = no badge.
+  const rs = l.rsv==="had"||l.rsv==="not_met" ? l.rsv : "", rsv = !!rs;   // only what IronPlanet's own reserve note says (export.py)
+  const sb = (l.status==="no_bids" ? '<span class="b nb">No bids</span>'+(rs==="had"?'<span class="b rsv">Reserve</span>':'') : (rs==="not_met" ? '<span class="b un rsv">Reserve not met</span>' : '<span class="b un">Unsold</span>'+(rs==="had"?'<span class="b rsv">Reserve</span>':''))) + (window._liveRecent&&window._liveRecent.has(l.item) ? '<span class="justin">Just closed</span>' : '');
   // listed for sale on IronPlanet right now outside an auction (seen by the availability check)
   const mp = l.market&&l.market.mp, mkb = l.market ? (mp ? `<span class="b mk">Marketplace${l.market.offer?" · high offer "+esc(money(l.market.high_offer)):""}</span>` : `<span class="b mk">${esc(l.market.kind)}${l.market.price?" "+esc(money(l.market.price)):""}</span>`) : "";
   const rlb = l.is_relisted ? `<span class="b rlb">${I.relist}Relisted</span>` : "";
@@ -703,7 +708,7 @@ function card(l){
     return "Relisted at "+money(rp)+(n(rp)!=null&&n(l.price)!=null&&n(rp)===n(l.price)?" — same price":""); })();
   const rl = l.is_relisted ? `<div class="rlbox">${I.relist}<div><b>Sells again${l.relist_auction_date?" "+esc(dateOnly(l.relist_auction_date)):""}</b><small class="rp">${esc(relistAmt)}</small><small>${esc(l.relist_auction_name||"")}${(l.relist_reserve===1||l.relist_reserve===true)?" · has a reserve":""}${l.relist_close_ms?" · closes "+esc(fmtET(l.relist_close_ms)):""}</small></div></div>` : "";
   const mi = l.miles!=null ? `<span class="mi">${l.miles.toLocaleString()}${l.miles_exact?"":"±"} mi away</span>` : "";
-  const priceLbl = l.status==="no_bids" ? "Opening price, no bids"+(rs==="had"?" · had a reserve":"") : (rs==="not_met" ? "High bid, reserve not met" : (rs==="maybe" ? "Didn't sell · bids not seen, likely reserve" : (l.bids ? "High bid, didn't sell" : "Didn't sell")));
+  const priceLbl = l.status==="no_bids" ? "Opening price, no bids"+(rs==="had"?" · had a reserve":"") : (rs==="not_met" ? "High bid, reserve not met" : (l.bids ? "High bid, didn't sell" : "Didn't sell"));
   const sv = saved.has(l.item);
   return `<article class="card${l.is_relisted?" rl":""}" data-item="${l.item}">
     <div class="ph"><a href="${esc(l.url)}" target="_blank" rel="noopener" style="position:absolute;inset:0;display:block" aria-label="Open ${esc(l.name||l.title)} on IronPlanet"><img loading="lazy" referrerpolicy="no-referrer" src="${l.photo}" alt="${esc(l.name||l.title)}" onerror="noPhoto(this)"></a><div class="badges">${sb}${rlb}${mkb}</div><button class="star${sv?" on":""}" data-act="save" aria-label="${sv?"Remove from saved":"Save"}">${I.star}</button></div>
@@ -839,8 +844,8 @@ function lrLoadLeaflet(){
 }
 function lrPopup(l){
   const mpp=l.market&&l.market.mp; if(mpp){ l=Object.assign({},l,{price:l.market.offer?l.market.high_offer:(l.market.asking||l.price)}); }
-  const rs=l.rsv||((l.reserve===1||l.reserve===true)?(l.status==="no_bids"?"had":"not_met"):"");
-  const st=l.status==="no_bids"?'<span class="b nb">No bids</span>'+(rs==="had"?'<span class="b rsv">Reserve</span>':''):(rs==="not_met"?'<span class="b un">Reserve not met</span>':'<span class="b un">Unsold</span>'+(rs==="maybe"?'<span class="b rsv">Reserve?</span>':''));
+  const rs=(l.rsv==="had"||l.rsv==="not_met")?l.rsv:"";
+  const st=l.status==="no_bids"?'<span class="b nb">No bids</span>'+(rs==="had"?'<span class="b rsv">Reserve</span>':''):(rs==="not_met"?'<span class="b un">Reserve not met</span>':'<span class="b un">Unsold</span>'+(rs==="had"?'<span class="b rsv">Reserve</span>':''));
   const extra=(l.is_relisted?'<span class="b rlb">Relisted</span>':"")+(l.market?`<span class="b mk">${mpp?"Marketplace":esc(l.market.kind)}</span>`:"");
   const pl=mpp?(l.market.offer?"high offer":"asking · no offers shown"):(l.status==="no_bids"?"opening, no bids":(l.bids?"high bid":""));
   return `<div class="mpc">${l.photo_url?`<img src="${esc(l.photo_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}<h4>${esc(l.name||l.title)}</h4>
@@ -885,6 +890,31 @@ document.addEventListener("click",e=>{
   render();
   if(VIEW==="map") setTimeout(()=>{ const t=document.getElementById("viewTog"); if(t) window.scrollTo({top:Math.max(0,t.getBoundingClientRect().top+window.scrollY-70),behavior:"smooth"}); },80);
 });
+
+// ---- Next auction bar: name + live countdown (d h m s); rolls over when one starts. Schedule from the heartbeat (tools/schedule.py) ----
+function lrNextPick(now){
+  const S=(window.LR_SCHED||[]).filter(a=>a&&a.start_ms).sort((a,b)=>a.start_ms-b.start_ms);
+  const nx=S.find(a=>a.start_ms>now); if(!nx) return null;
+  const same=S.filter(a=>a.start_ms===nx.start_ms).sort((a,b)=>(a.site!=="IronPlanet")-(b.site!=="IronPlanet")||(b.lots||0)-(a.lots||0));
+  return {a:same[0], more:same.length-1, t:nx.start_ms};
+}
+function lrCountdown(ms){ const s=Math.max(0,Math.floor(ms/1000)), d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60), x=s%60, p=n=>String(n).padStart(2,"0");
+  return d+"d "+p(h)+"h "+p(m)+"m "+p(x)+"s"; }
+function lrNextSync(){
+  const el=document.getElementById("nextAuc"); if(!el) return;
+  const now=Date.now(), n=lrNextPick(now);
+  if(!n){ el.hidden=true; return; }
+  el.hidden=false;
+  const dom={IronPlanet:"www.ironplanet.com",GovPlanet:"www.govplanet.com",TruckPlanet:"www.truckplanet.com"}[n.a.site]||"www.ironplanet.com";
+  const href=`https://${dom}/jsp/s/auction.ips?msg=${encodeURIComponent(n.a.gid)}`; if(el.getAttribute("href")!==href){ el.setAttribute("href",href); el.title="Open this auction on "+n.a.site; }
+  const nm=(String(n.a.name||"").includes(n.a.site)?n.a.name:`${n.a.site} ${n.a.name}`)+(n.more?` +${n.more} more`:"");
+  const nEl=document.getElementById("naName"); if(nEl.textContent!==nm) nEl.textContent=nm;
+  const w="starts "+new Date(n.t).toLocaleString("en-US",{timeZone:"America/Detroit",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" ET";
+  const wEl=document.getElementById("naWhen"); if(wEl.textContent!==w) wEl.textContent=w;
+  document.getElementById("naCd").textContent=lrCountdown(n.t-now);
+}
+window.lrNextSync=lrNextSync; window.lrNextPick=lrNextPick; window.lrCountdown=lrCountdown;
+setInterval(lrNextSync,1000);
 
 $("#filtToggle").onclick=()=>{const o=$("#bar").classList.toggle("open");$("#filtToggle").setAttribute("aria-expanded",o)};
 wireControls();
